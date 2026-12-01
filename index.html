@@ -1,0 +1,1160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trialwise: find trials worth asking your doctor about</title>
+<style>
+:root{
+  color-scheme: light dark;
+  --bg:#F3F6F7; --surface:#FFFFFF; --ink:#13232E; --muted:#556873; --line:#D5DEE3;
+  --accent:#0E7C86; --accent-ink:#FFFFFF; --accent-soft:#DDF0F1;
+  --warn:#9E3A25; --warn-soft:#FBEAE5;
+  --amber:#7A5200; --amber-soft:#FCEFD3;
+  --phase-on:#0E7C86; --phase-off:#D5DEE3;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0F1A21; --surface:#17262F; --ink:#E6EEF2; --muted:#9BB0BB; --line:#2C404B;
+    --accent:#4FC3CC; --accent-ink:#06242A; --accent-soft:#16373D;
+    --warn:#F2A593; --warn-soft:#3A2420;
+    --amber:#F3C77A; --amber-soft:#3B2E12;
+    --phase-on:#4FC3CC; --phase-off:#2C404B;
+  }
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:900px;margin:0 auto;padding:0 20px}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:4px}
+button{font:inherit;cursor:pointer}
+
+header.top{padding:22px 0 0;font-weight:700;letter-spacing:.01em}
+header.top span{color:var(--accent)}
+
+.hero{padding:44px 0 24px}
+h1{font:600 clamp(2rem,5.2vw,3.1rem)/1.15 "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;margin:0 0 28px;max-width:16em}
+.sentence{font:400 clamp(1.15rem,3vw,1.5rem)/2.3 "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif}
+.sentence input,.sentence select{
+  font:inherit;color:var(--ink);background:transparent;border:0;border-bottom:2px solid var(--accent);
+  padding:0 4px;border-radius:0;min-width:7em;max-width:100%
+}
+.sentence input::placeholder{color:var(--muted);opacity:.8}
+.sentence select{cursor:pointer;padding-right:2px}
+.sentence select option,.sentence select optgroup{font:16px system-ui,sans-serif}
+.go{background:var(--accent);color:var(--accent-ink);border:0;border-radius:8px;padding:10px 22px;font:600 1rem system-ui,sans-serif;margin-left:6px;vertical-align:middle}
+.go:hover{filter:brightness(1.08)}
+.go:disabled{opacity:.6;cursor:wait}
+.try{margin-top:14px;font-size:.92rem;color:var(--muted)}
+.try button{background:none;border:0;border-bottom:1px dashed var(--muted);color:var(--ink);padding:0;margin:0 10px 0 4px}
+
+.profile{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px 22px;margin:0 0 18px}
+.profile h2{font:600 1.1rem system-ui,sans-serif;margin:0 0 4px}
+.profile .sub{margin:0 0 14px;color:var(--muted);font-size:.92rem;max-width:62ch}
+.pf-row{display:flex;flex-wrap:wrap;gap:14px;margin-bottom:12px}
+.pf-row label{display:flex;flex-direction:column;gap:4px;font-size:.88rem;color:var(--muted)}
+.pf-row input,.pf-row select,.pf-row textarea{font:1rem system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:8px;padding:8px 10px}
+.pf-row input[type=number]{width:90px}
+.pf-row .grow{flex:1 1 320px}
+.pf-row textarea{width:100%;min-height:74px;resize:vertical}
+.pf-foot{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+#matchMsg{font-size:.9rem;color:var(--muted)}
+#matchMsg.err{color:var(--warn)}
+
+.notice{background:var(--warn-soft);color:var(--warn);border-radius:10px;padding:12px 16px;font-size:.92rem;margin:0 0 28px}
+
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin:0 0 16px}
+.count{color:var(--muted);font-size:.95rem}
+.chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:.9rem}
+.chips label{color:var(--muted)}
+.chip{border:1.5px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:4px 14px;font-size:.9rem}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+#msg{min-height:1.4em;margin:0 0 12px;color:var(--muted)}
+#msg.err{color:var(--warn)}
+#msg button{background:none;border:0;border-bottom:1px dashed currentColor;color:inherit;padding:0}
+
+#results{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
+.trial{background:var(--surface);border:1px solid var(--line);border-radius:12px;display:flex}
+.trial-head{display:flex;flex-direction:column;align-items:stretch;width:100%;min-height:360px;text-align:left;background:none;border:0;color:inherit;padding:20px;border-radius:12px}
+.trial-head:hover{background:var(--accent-soft)}
+.status{display:block;font-weight:600;color:var(--accent);font-size:.88rem}
+.status.soon{color:var(--muted)}
+.fit{display:inline-block;align-self:flex-start;margin-top:8px;font-size:.8rem;font-weight:700;border-radius:999px;padding:2px 10px}
+.fit-likely{background:var(--accent);color:var(--accent-ink)}
+.fit-possible{background:var(--amber-soft);color:var(--amber)}
+.fit-unlikely{background:var(--line);color:var(--muted)}
+.why{margin:6px 0 0;font-size:.85rem;color:var(--muted);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.t-title{font:600 1.05rem/1.35 system-ui,sans-serif;margin:10px 0 16px;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.phase{margin-top:auto;padding-top:14px;border-top:1px solid var(--line)}
+.phase-row{display:flex;align-items:center;gap:10px;font-size:.92rem}
+.meter{display:flex;gap:3px}
+.meter i{width:22px;height:8px;border-radius:2px;background:var(--phase-off)}
+.meter i.on{background:var(--phase-on)}
+.phase-plain{color:var(--muted);font-size:.84rem;margin:8px 0 0}
+.facts-mini{margin:12px 0 0;font-size:.85rem;color:var(--muted)}
+.facts-mini div{margin:0 0 3px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.hint{display:block;margin-top:14px;font-size:.88rem;color:var(--accent);font-weight:600}
+
+dialog{border:0;padding:0;border-radius:14px;background:var(--surface);color:var(--ink);width:min(780px,calc(100vw - 24px));max-height:calc(100vh - 40px)}
+dialog::backdrop{background:rgba(10,20,26,.6)}
+.dlg-head{position:sticky;top:0;z-index:1;display:flex;justify-content:space-between;gap:16px;align-items:flex-start;padding:18px 24px;background:var(--surface);border-bottom:1px solid var(--line)}
+.dlg-head h2{font:600 1.15rem/1.35 system-ui,sans-serif;margin:0}
+.close{flex:none;background:none;border:1.5px solid var(--line);color:var(--ink);border-radius:8px;padding:6px 14px}
+.detail{padding:4px 24px 26px}
+.detail h3{font:600 1.02rem system-ui,sans-serif;margin:22px 0 6px}
+.detail p{margin:0 0 8px;max-width:68ch}
+.detail ul{margin:0;padding-left:1.2em;max-width:68ch}
+.detail li{margin:0 0 4px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:0 28px}
+@media (max-width:640px){.cols{grid-template-columns:1fr}}
+.fitcol h3{color:var(--accent)}
+.nofit h3{color:var(--warn)}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:16px 0 0;font-size:.92rem}
+.facts dt{color:var(--muted)}
+.facts dd{margin:0}
+.matchbox{margin-top:18px;padding:12px 16px;border-left:4px solid var(--amber);background:var(--amber-soft);border-radius:0 8px 8px 0}
+.matchbox.likely{border-color:var(--accent);background:var(--accent-soft)}
+.matchbox p{margin:4px 0 0}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+.btn{border:1.5px solid var(--accent);background:var(--accent);color:var(--accent-ink);border-radius:8px;padding:9px 18px;font-weight:600;text-decoration:none;font-size:.95rem}
+.btn.alt{background:transparent;color:var(--accent)}
+.btn:disabled{opacity:.6;cursor:wait}
+.ai{border-left:4px solid var(--accent);padding-left:16px;margin-top:20px}
+.ai-note{font-size:.84rem;color:var(--muted);margin-top:14px}
+.raw{margin-top:18px;font-size:.9rem}
+.raw summary{cursor:pointer;color:var(--muted)}
+.raw pre{white-space:pre-wrap;font:.85rem/1.5 system-ui,sans-serif;max-height:260px;overflow:auto;background:var(--bg);padding:12px;border-radius:8px}
+
+.chat{margin-top:26px;border-top:1px solid var(--line);padding-top:6px}
+.chat h3{margin-top:16px}
+.chat .sub{color:var(--muted);font-size:.9rem;margin:0 0 12px;max-width:62ch}
+.chat-log{display:flex;flex-direction:column;gap:12px;margin:0 0 12px}
+.q{align-self:flex-end;max-width:85%;background:var(--accent-soft);border-radius:12px 12px 2px 12px;padding:8px 14px}
+.a{align-self:flex-start;max-width:92%;background:var(--bg);border:1px solid var(--line);border-radius:12px 12px 12px 2px;padding:10px 14px}
+.a.missing{background:var(--amber-soft);border-color:var(--amber)}
+.a .verdict{display:block;font-weight:700;font-size:.85rem;color:var(--amber);margin-bottom:4px}
+.a p{margin:0 0 6px}
+.a .src{margin:8px 0 0;padding-left:10px;border-left:3px solid var(--line);font-size:.85rem;color:var(--muted)}
+.a .src.warn{border-color:var(--warn);color:var(--warn)}
+.a .ask-team{font-size:.85rem;color:var(--muted);margin-top:6px}
+.a.thinking{color:var(--muted)}
+.chat-form{display:flex;gap:8px;flex-wrap:wrap}
+.chat-form input{flex:1 1 240px;font:1rem system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:8px;padding:9px 12px}
+.sugg{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.sugg button{border:1.5px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:4px 12px;font-size:.85rem}
+.sugg button:hover{background:var(--accent-soft)}
+
+.filehelp{margin-top:12px;font-size:.9rem;color:var(--muted);max-width:68ch}
+.filehelp summary{cursor:pointer;color:var(--ink)}
+.filehelp ol{margin:8px 0 0;padding-left:1.3em}
+.filehelp li{margin:0 0 4px}
+.filehelp a{color:var(--accent)}
+footer{padding:30px 0 50px;color:var(--muted);font-size:.85rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">Trial<span>wise</span></header>
+
+  <section class="hero">
+    <h1>Find clinical trials worth asking your doctor about.</h1>
+    <div class="sentence">
+      I'm looking for trials about
+      <select id="cond" aria-label="Condition"></select>
+      <input id="condOther" type="text" placeholder="type a condition" aria-label="Other condition" size="14" autocomplete="off" hidden>
+      near
+      <input id="city" type="text" placeholder="a city" aria-label="City" size="10" autocomplete="off">
+      that are
+      <select id="status" aria-label="Trial status">
+        <option value="RECRUITING">recruiting now</option>
+        <option value="RECRUITING,NOT_YET_RECRUITING">recruiting or starting soon</option>
+      </select>.
+      <button class="go" id="go">Search trials</button>
+    </div>
+    <div class="try">Try:
+      <button data-c="Asthma" data-l="Boston">asthma, Boston</button>
+      <button data-c="Type 2 diabetes" data-l="Houston">type 2 diabetes, Houston</button>
+      <button data-c="ALS" data-l="Chicago">ALS, Chicago</button>
+      <button id="sampleBtn">or explore sample trials</button>
+      <button id="fileBtn">or load a saved search file</button>
+      <input type="file" id="fileIn" accept=".json,application/json" multiple hidden>
+    </div>
+    <p class="try" id="sampleHint"></p>
+    <details class="filehelp" id="fileHelp">
+      <summary>How to get real trials into this page</summary>
+      <ol>
+        <li>Pick a condition and city above (you do not need to press Search).</li>
+        <li><a id="apiLink" href="#" target="_blank" rel="noopener">Open this search on ClinicalTrials.gov</a>. It opens a page of data in your own browser.</li>
+        <li>Save that page as a file ending in <code>.json</code> (Ctrl+S or Cmd+S, or copy the text into a text file and name it that).</li>
+        <li>Click “load a saved search file” and choose it. You can load more than one file to combine searches.</li>
+      </ol>
+      <p>This is a snapshot from the day you saved it, not a live search.</p>
+    </details>
+  </section>
+
+  <section class="profile" aria-labelledby="pf-h">
+    <h2 id="pf-h">Match trials to me</h2>
+    <p class="sub">Optional. After you search, add a few details and the AI will sort the results by how well they seem to fit you, and say why. Your details are sent to the AI to make the comparison, but this page does not save them. Leave out your name and ID numbers.</p>
+    <div class="pf-row">
+      <label>Age<input id="pAge" type="number" min="0" max="120" inputmode="numeric"></label>
+      <label>Sex
+        <select id="pSex"><option value="">Prefer not to say</option><option value="FEMALE">Female</option><option value="MALE">Male</option></select>
+      </label>
+      <label class="grow">Anything else that matters (diagnosis details, stage, treatments tried, other conditions)
+        <textarea id="pNotes" placeholder="Example: diagnosed two years ago, tried two inhalers, also have high blood pressure"></textarea>
+      </label>
+    </div>
+    <div class="pf-foot"><button class="btn" id="match">Match trials to me</button><span id="matchMsg" aria-live="polite"></span></div>
+  </section>
+
+  <p class="notice"><strong>This is a class prototype, not medical advice.</strong> Being listed or ranked high does not mean you qualify or will be accepted. Only the study team can decide that. Talk with your doctor before acting on anything here.</p>
+
+  <section aria-live="polite">
+    <p id="msg"></p>
+    <div class="bar" id="bar" hidden>
+      <div class="count" id="count"></div>
+      <div class="chips" id="chips"><label>Phase:</label></div>
+    </div>
+    <div id="results"></div>
+  </section>
+
+  <footer>
+    Trial data comes from ClinicalTrials.gov and can be out of date. Summaries and matches are written by AI from the official listing and can contain mistakes, so always check the original. AI features send the text you type, and the trial listing, to a third-party AI service (Anthropic's Claude) through a proxy.
+  </footer>
+</div>
+
+<dialog id="dlg" aria-labelledby="dlg-title">
+  <div class="dlg-head"><h2 id="dlg-title"></h2><button class="close" id="close">Close</button></div>
+  <div class="detail" id="dlg-body"></div>
+</dialog>
+
+<script>
+/* Paste your Cloudflare Worker URL here (see worker.js). */
+const AI_PROXY_URL = 'https://trialwise-proxy.nicolah97.workers.dev';
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const idOf = s => s.protocolSection.identificationModule.nctId;
+const isSample = id => String(id).startsWith('SAMPLE');
+
+const CONDITIONS = {
+  'Cancer': ['Breast cancer','Lung cancer','Prostate cancer','Colorectal cancer','Pancreatic cancer','Ovarian cancer','Melanoma','Leukemia','Lymphoma','Multiple myeloma','Bladder cancer','Kidney cancer','Liver cancer','Brain tumor (glioma)','Thyroid cancer','Cervical cancer','Head and neck cancer','Stomach cancer'],
+  'Heart and blood vessels': ['Heart failure','Atrial fibrillation','Coronary artery disease','High blood pressure','High cholesterol','Stroke','Peripheral artery disease','Pulmonary hypertension'],
+  'Diabetes and hormones': ['Type 1 diabetes','Type 2 diabetes','Obesity','Thyroid disease','Osteoporosis','Polycystic ovary syndrome'],
+  'Brain and nerves': ["Alzheimer's disease","Parkinson's disease",'Multiple sclerosis','ALS','Epilepsy','Migraine','Huntington disease','Neuropathy','Traumatic brain injury'],
+  'Mental health': ['Depression','Anxiety','PTSD','Bipolar disorder','Schizophrenia','ADHD','Autism','Substance use disorder','Insomnia','Eating disorders'],
+  'Lungs and breathing': ['Asthma','COPD','Cystic fibrosis','Pulmonary fibrosis','Sleep apnea'],
+  'Digestive and liver': ["Crohn's disease",'Ulcerative colitis','Irritable bowel syndrome','Celiac disease','Fatty liver disease','Hepatitis B','Hepatitis C','Cirrhosis','GERD'],
+  'Kidney and urinary': ['Chronic kidney disease','Kidney stones','Overactive bladder'],
+  'Infections and vaccines': ['COVID-19','HIV','Influenza','RSV','Tuberculosis','Lyme disease','Sepsis','Pneumonia','Urinary tract infection'],
+  'Immune system and joints': ['Rheumatoid arthritis','Osteoarthritis','Lupus','Psoriasis','Eczema','Gout','Fibromyalgia','Food allergy','Ankylosing spondylitis'],
+  'Blood disorders': ['Sickle cell disease','Hemophilia','Anemia','Thalassemia'],
+  'Eyes and ears': ['Macular degeneration','Glaucoma','Diabetic retinopathy','Dry eye','Hearing loss'],
+  'Reproductive health': ['Endometriosis','Pregnancy complications','Menopause symptoms','Infertility','Erectile dysfunction'],
+  'Children and rare diseases': ['Duchenne muscular dystrophy','Spinal muscular atrophy','Rare genetic disease','Cerebral palsy','Down syndrome'],
+  'Pain, bones and recovery': ['Chronic pain','Back pain','Fracture healing','Rehabilitation after surgery'],
+  'Skin': ['Acne','Alopecia areata','Vitiligo','Wound healing']
+};
+const OTHER = '__other__';
+(function fillConditions(){
+  const sel = $('#cond');
+  sel.innerHTML = '<option value="">choose a condition</option>';
+  Object.entries(CONDITIONS).forEach(([group, items]) => {
+    const og = document.createElement('optgroup'); og.label = group;
+    items.slice().sort().forEach(c => { const o = document.createElement('option'); o.value = c; o.textContent = c; og.appendChild(o); });
+    sel.appendChild(og);
+  });
+  const o = document.createElement('option'); o.value = OTHER; o.textContent = 'Other (type your own)'; sel.appendChild(o);
+  sel.addEventListener('change', () => {
+    const other = sel.value === OTHER;
+    $('#condOther').hidden = !other;
+    if (other) $('#condOther').focus();
+  });
+})();
+const getCond = () => $('#cond').value === OTHER ? $('#condOther').value.trim() : $('#cond').value;
+
+const PHASE_PLAIN = {
+  1: 'Phase 1 checks safety and finds a workable dose, usually in a small group.',
+  2: 'Phase 2 tests whether the treatment works and keeps watching safety.',
+  3: 'Phase 3 compares the treatment with the usual care in a large group.',
+  4: 'Phase 4 follows a treatment that is already approved, tracking long-term effects.'
+};
+const STATUS_TEXT = { RECRUITING:'Recruiting now', NOT_YET_RECRUITING:'Starting soon' };
+const FIT = { likely:'Worth asking about', possible:'Possible, check details', unlikely:'Probably not a fit' };
+
+let studies = [], total = 0, query = { cond:'', city:'' };
+let matchInfo = {}, matched = false;
+const phaseFilter = new Set();
+const explained = {};
+const chats = {};   // per-trial chat history, kept in memory only
+
+/* ---------- helpers ---------- */
+function phaseInfo(s){
+  const raw = s.protocolSection?.designModule?.phases || [];
+  const nums = new Set();
+  raw.forEach(p => {
+    if (p === 'EARLY_PHASE1') nums.add(1);
+    const m = /PHASE(\d)/.exec(p);
+    if (m) nums.add(+m[1]);
+  });
+  const steps = [...nums].sort();
+  if (!steps.length) return { steps:[], label:'No phase', plain:'No phase listed. Often a device, behavior, or procedure study rather than a drug trial.' };
+  return { steps, label:'Phase ' + steps.join('/'), plain: PHASE_PLAIN[steps[0]] };
+}
+function sitesFor(s){
+  const locs = s.protocolSection?.contactsLocationsModule?.locations || [];
+  const c = query.city.split(',')[0].trim().toLowerCase();
+  const near = c ? locs.filter(l => (l.city || '').toLowerCase().includes(c)) : [];
+  return { locs, near };
+}
+const meterHtml = steps => '<span class="meter" aria-hidden="true">' + [1,2,3,4].map(n => '<i class="' + (steps.includes(n) ? 'on' : '') + '"></i>').join('') + '</span>';
+
+/* ---------- search ---------- */
+async function search(){
+  const cond = getCond();
+  const city = $('#city').value.trim();
+  if (!cond){ setMsg('Choose a condition from the list first, or pick Other to type your own.', true); return; }
+  query = { cond, city };
+  resetMatch();
+  const p = new URLSearchParams({
+    'query.cond': cond, 'filter.overallStatus': $('#status').value, 'pageSize': '50', 'countTotal': 'true'
+  });
+  if (city) p.set('query.locn', city);
+  $('#go').disabled = true;
+  setMsg('Searching ClinicalTrials.gov…');
+  $('#results').innerHTML = ''; $('#bar').hidden = true;
+  try{
+    const r = await fetch('https://clinicaltrials.gov/api/v2/studies?' + p.toString());
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const data = await r.json();
+    studies = data.studies || [];
+    total = data.totalCount ?? studies.length;
+    if (!studies.length){
+      setMsg('No trials found for "' + cond + '"' + (city ? ' near ' + city : '') + '. Try a broader condition, a larger nearby city, or include trials starting soon.');
+    } else { setMsg(''); renderChips(); render(); }
+  } catch(e){
+    const m = $('#msg'); m.className = 'err';
+    m.innerHTML = 'Could not reach ClinicalTrials.gov (' + esc(e.message) + '). This often happens inside preview windows that block outside sites. You can <button id="sampleInline">explore the sample trials</button> or <button id="fileInline">load a saved search file</button> instead.';
+    $('#sampleInline').onclick = loadSamples;
+    $('#fileInline').onclick = () => $('#fileIn').click();
+  } finally { $('#go').disabled = false; }
+}
+function setMsg(t, err){ const m = $('#msg'); m.textContent = t; m.className = err ? 'err' : ''; }
+function setMatchMsg(t, err){ const m = $('#matchMsg'); m.textContent = t; m.className = err ? 'err' : ''; }
+function resetMatch(){ matchInfo = {}; matched = false; phaseFilter.clear(); setMatchMsg(''); }
+
+/* ---------- render ---------- */
+function renderChips(){
+  const box = $('#chips');
+  box.innerHTML = '<label>Phase:</label>';
+  [1,2,3,4].forEach(n => {
+    const b = document.createElement('button');
+    b.className = 'chip'; b.textContent = n; b.setAttribute('aria-pressed', phaseFilter.has(n)); b.setAttribute('aria-label', 'Phase ' + n);
+    b.onclick = () => { phaseFilter.has(n) ? phaseFilter.delete(n) : phaseFilter.add(n); renderChips(); render(); };
+    box.appendChild(b);
+  });
+}
+function render(){
+  let list = studies.filter(s => !phaseFilter.size || phaseInfo(s).steps.some(n => phaseFilter.has(n)));
+  if (matched){
+    const rank = { likely:0, possible:1, unrated:2, unlikely:3 };
+    const fitOf = s => matchInfo[idOf(s)]?.fit || 'unrated';
+    list = list.map((s, i) => ({ s, i })).sort((a, b) => (rank[fitOf(a.s)] - rank[fitOf(b.s)]) || (a.i - b.i)).map(x => x.s);
+  }
+  $('#bar').hidden = false;
+  $('#count').textContent = 'Showing ' + list.length + ' of ' + total.toLocaleString() + ' matching trials' +
+    (total > studies.length ? ' (first ' + studies.length + ' loaded)' : '') + (matched ? '. Sorted by how well they seem to fit you.' : '');
+  const box = $('#results'); box.innerHTML = '';
+  if (!list.length){ box.innerHTML = '<p class="count" style="grid-column:1/-1">No loaded trials match that phase. Clear the phase filter to see them all.</p>'; return; }
+  list.forEach(s => box.appendChild(card(s)));
+}
+function card(s){
+  const ps = s.protocolSection, id = idOf(s);
+  const status = ps.statusModule?.overallStatus;
+  const sponsor = ps.sponsorCollaboratorsModule?.leadSponsor?.name;
+  const ph = phaseInfo(s);
+  const { locs, near } = sitesFor(s);
+  const where = near.length
+    ? near.length + (near.length === 1 ? ' site' : ' sites') + ' in ' + esc(near[0].city) + (near[0].state ? ', ' + esc(near[0].state) : '')
+    : (locs.length ? (query.city ? locs.length + ' sites (none matched your city exactly)' : locs.length + (locs.length === 1 ? ' site' : ' sites')) : 'No sites listed yet');
+  const m = matchInfo[id];
+  const badge = m && FIT[m.fit] ? '<span class="fit fit-' + m.fit + '">' + FIT[m.fit] + '</span><p class="why">' + esc(m.reason) + '</p>' : '';
+  const el = document.createElement('article');
+  el.className = 'trial';
+  el.innerHTML =
+    '<button class="trial-head" aria-haspopup="dialog">' +
+      '<span class="status ' + (status === 'RECRUITING' ? '' : 'soon') + '">' + esc(STATUS_TEXT[status] || status) + '</span>' + badge +
+      '<h2 class="t-title">' + esc(ps.identificationModule.briefTitle) + '</h2>' +
+      '<div class="phase"><div class="phase-row">' + meterHtml(ph.steps) + '<strong>' + ph.label + '</strong></div><p class="phase-plain">' + esc(ph.plain) + '</p></div>' +
+      '<div class="facts-mini"><div>' + where + '</div><div>' + esc(sponsor || 'Sponsor not listed') + '</div></div>' +
+      '<span class="hint">View details</span>' +
+    '</button>';
+  el.querySelector('.trial-head').onclick = () => openDetail(s);
+  return el;
+}
+function openDetail(s){
+  $('#dlg-title').textContent = s.protocolSection.identificationModule.briefTitle;
+  const body = $('#dlg-body'); body.innerHTML = '';
+  buildDetail(s, body);
+  const d = $('#dlg'); d.showModal(); d.scrollTop = 0;
+}
+function buildDetail(s, box){
+  const ps = s.protocolSection, id = idOf(s);
+  const el = ps.eligibilityModule || {};
+  const contacts = ps.contactsLocationsModule?.centralContacts || [];
+  const { locs, near } = sitesFor(s);
+  const shown = (near.length ? near : locs).slice(0, 5);
+  const facts = [];
+  if (el.sex) facts.push(['Who can join', ({ALL:'All sexes',FEMALE:'Women',MALE:'Men'})[el.sex] || el.sex]);
+  if (el.minimumAge || el.maximumAge) facts.push(['Age', (el.minimumAge || 'No minimum') + ' to ' + (el.maximumAge || 'no maximum')]);
+  if (el.healthyVolunteers) facts.push(['Healthy volunteers', el.healthyVolunteers === 'true' || el.healthyVolunteers === true ? 'Accepted' : 'Not accepted']);
+  const upd = ps.statusModule?.lastUpdatePostDateStruct?.date;
+  if (upd) facts.push(['Listing last updated', upd]);
+  const m = matchInfo[id];
+  const matchHtml = m && FIT[m.fit]
+    ? '<div class="matchbox ' + m.fit + '"><strong>' + FIT[m.fit] + '</strong><p>' + esc(m.reason) + '</p>' + (m.check ? '<p>To confirm: ' + esc(m.check) + '</p>' : '') + '</div>' : '';
+
+  box.innerHTML =
+    matchHtml +
+    '<div id="ai-' + id + '"></div>' +
+    '<h3>The official summary</h3><p>' + esc(ps.descriptionModule?.briefSummary || 'No summary listed.') + '</p>' +
+    '<dl class="facts">' + facts.map(f => '<dt>' + esc(f[0]) + '</dt><dd>' + esc(f[1]) + '</dd>').join('') + '</dl>' +
+    '<h3>Where it is happening</h3><ul>' +
+      (shown.length ? shown.map(l => '<li>' + esc([l.facility, l.city, l.state].filter(Boolean).join(', ')) + '</li>').join('') : '<li>No sites listed yet.</li>') +
+      (locs.length > shown.length ? '<li>…and ' + (locs.length - shown.length) + ' more on the official listing</li>' : '') + '</ul>' +
+    (contacts.length ? '<h3>Who to contact</h3><ul>' + contacts.map(c => '<li>' + esc([c.name, c.phone, c.email].filter(Boolean).join(', ')) + '</li>').join('') + '</ul>' : '') +
+    '<div class="actions"><button class="btn" data-explain>Explain in plain language</button>' +
+      (isSample(id) ? '' : '<a class="btn alt" target="_blank" rel="noopener" href="https://clinicaltrials.gov/study/' + encodeURIComponent(id) + '">Open official listing</a>') + '</div>' +
+    '<div id="chat-' + id + '"></div>' +
+    '<details class="raw"><summary>Show original eligibility text</summary><pre>' + esc(el.eligibilityCriteria || 'None listed.') + '</pre></details>';
+  const btn = box.querySelector('[data-explain]');
+  btn.onclick = () => explain(s, box, btn);
+  if (explained[id]) { showAI(id, box, explained[id]); btn.textContent = 'Explain again'; }
+  buildChat(s, box.querySelector('#chat-' + id));
+}
+
+/* ---------- AI helper ---------- */
+async function askClaude(prompt){
+  const r = await fetch(AI_PROXY_URL, {
+    method:'POST', headers:{ 'Content-Type':'application/json' },
+    body: JSON.stringify({ model:'claude-sonnet-4-6', max_tokens:1000, messages:[{ role:'user', content: prompt }] })
+  });
+  const data = await r.json();
+  const text = (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
+  return JSON.parse(text.replace(/```json|```/g, '').trim());
+}
+
+/* ---------- plain-language explanation ---------- */
+async function explain(s, box, btn){
+  const ps = s.protocolSection, id = idOf(s);
+  btn.disabled = true; btn.textContent = 'Writing summary…';
+  const arms = (ps.armsInterventionsModule?.armGroups || []).map(a => (a.type || '') + ' - ' + (a.label || '') + ': ' + (a.description || '').slice(0, 250)).join('\n');
+  const di = ps.designModule?.designInfo || {};
+  const source = [
+    'TITLE: ' + ps.identificationModule.briefTitle,
+    'CONDITIONS: ' + (ps.conditionsModule?.conditions || []).join(', '),
+    'PHASE: ' + (ps.designModule?.phases || []).join(', '),
+    'DESIGN: allocation=' + (di.allocation || '') + ', masking=' + (di.maskingInfo?.masking || '') + ', purpose=' + (di.primaryPurpose || ''),
+    'BRIEF SUMMARY: ' + (ps.descriptionModule?.briefSummary || ''),
+    'DETAILED DESCRIPTION: ' + (ps.descriptionModule?.detailedDescription || '').slice(0, 2500),
+    'ARMS:\n' + arms,
+    'INTERVENTIONS: ' + (ps.armsInterventionsModule?.interventions || []).map(i => i.type + ': ' + i.name).join('; '),
+    'PRIMARY OUTCOME TIME FRAMES: ' + (ps.outcomesModule?.primaryOutcomes || []).map(o => (o.measure || '') + ' (' + (o.timeFrame || '') + ')').join('; '),
+    'SEX: ' + (ps.eligibilityModule?.sex || '') + ' AGE: ' + (ps.eligibilityModule?.minimumAge || '') + ' to ' + (ps.eligibilityModule?.maximumAge || ''),
+    'ELIGIBILITY CRITERIA: ' + (ps.eligibilityModule?.eligibilityCriteria || '').slice(0, 5000)
+  ].join('\n');
+  const prompt =
+`You are helping a patient understand a clinical trial listing. Write at about an 8th grade reading level.
+Rules: use ONLY information in the listing below. Do not add medical claims, predictions, or advice. Never say the person qualifies. If something is not stated, write "Not listed" instead of guessing. Keep every field very short.
+
+Respond with ONLY valid JSON (no markdown) in this shape:
+{"whatsTested":"1-2 sentences","whatItInvolves":"1-2 sentences on what a participant would do","commitment":{"visits":"how often and where, or Not listed","length":"how long, or Not listed","placebo":"whether some people get a placebo or usual care, or Not listed","howGiven":"pill, injection, procedure, etc., or Not listed"},"mightFit":["up to 4 short items"],"mightNotFit":["up to 4 short items"],"questions":["3 questions to ask their doctor"],"unclear":["anything missing or ambiguous, can be empty"]}
+
+LISTING:
+${source}`;
+  try{
+    const out = await askClaude(prompt);
+    explained[id] = out;
+    showAI(id, box, out);
+    btn.textContent = 'Explain again';
+  } catch(e){
+    $('#ai-' + id).innerHTML = '<p class="ai-note" style="color:var(--warn)">The plain-language summary could not be created this time. Read the official summary below, or try again.</p>';
+    btn.textContent = 'Try again';
+  } finally { btn.disabled = false; }
+}
+function showAI(id, box, o){
+  const li = a => (a || []).map(x => '<li>' + esc(x) + '</li>').join('');
+  const c = o.commitment || {};
+  const commit = [['Visits', c.visits], ['How long', c.length], ['Placebo or usual care', c.placebo], ['How it is given', c.howGiven]].filter(r => r[1]);
+  box.querySelector('#ai-' + id).innerHTML =
+    '<div class="ai">' +
+      '<h3 style="margin-top:0">What is being tested</h3><p>' + esc(o.whatsTested) + '</p>' +
+      '<h3>What taking part involves</h3><p>' + esc(o.whatItInvolves) + '</p>' +
+      (commit.length ? '<dl class="facts">' + commit.map(r => '<dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd>').join('') + '</dl>' : '') +
+      '<div class="cols"><div class="fitcol"><h3>Might be a fit if</h3><ul>' + li(o.mightFit) + '</ul></div>' +
+      '<div class="nofit"><h3>Might not be a fit if</h3><ul>' + li(o.mightNotFit) + '</ul></div></div>' +
+      '<h3>Questions to ask your doctor</h3><ul>' + li(o.questions) + '</ul>' +
+      ((o.unclear || []).length ? '<h3>Not clear from the listing</h3><ul>' + li(o.unclear) + '</ul>' : '') +
+      '<p class="ai-note">Written by AI from the official listing. It may contain errors and is not medical advice. Only the study team can decide if you are eligible.</p>' +
+    '</div>';
+}
+
+
+/* ---------- chat about one trial ---------- */
+// Everything the model may use: the full record for this one trial, as plain text.
+function trialRecord(s){
+  const ps = s.protocolSection, f = (label, v) => label + ': ' + ((v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length)) ? '(not in the record)' : v);
+  const di = ps.designModule?.designInfo || {};
+  const arms = (ps.armsInterventionsModule?.armGroups || []).map(a => '- ' + (a.type || '') + ' | ' + (a.label || '') + ': ' + (a.description || '')).join('\n');
+  const ints = (ps.armsInterventionsModule?.interventions || []).map(i => i.type + ': ' + i.name + (i.description ? ' (' + i.description + ')' : '')).join('\n');
+  const outs = list => (list || []).map(o => '- ' + (o.measure || '') + ' [time frame: ' + (o.timeFrame || 'not listed') + ']').join('\n');
+  const locs = (ps.contactsLocationsModule?.locations || []).slice(0, 300).map(l => [l.facility, l.city, l.state, l.country].filter(Boolean).join(', ')).join('\n');
+  const contacts = (ps.contactsLocationsModule?.centralContacts || []).map(c => [c.name, c.phone, c.email].filter(Boolean).join(', ')).join('\n');
+  const el = ps.eligibilityModule || {};
+  const st = ps.statusModule || {}, dt = x => x && x.date ? x.date + (x.type ? ' (' + x.type.toLowerCase() + ')' : '') : '';
+  return [
+    f('TRIAL ID', ps.identificationModule.nctId),
+    f('TITLE', ps.identificationModule.briefTitle),
+    f('OFFICIAL TITLE', ps.identificationModule.officialTitle),
+    f('STATUS', ps.statusModule?.overallStatus),
+    f('SPONSOR', ps.sponsorCollaboratorsModule?.leadSponsor?.name),
+    f('CONDITIONS', (ps.conditionsModule?.conditions || []).join(', ')),
+    f('PHASE', (ps.designModule?.phases || []).join(', ')),
+    f('DESIGN', [di.allocation && 'allocation=' + di.allocation, di.interventionModel && 'model=' + di.interventionModel, di.primaryPurpose && 'purpose=' + di.primaryPurpose, di.maskingInfo?.masking && 'masking=' + di.maskingInfo.masking].filter(Boolean).join(', ')),
+    f('ENROLLMENT TARGET', ps.designModule?.enrollmentInfo?.count),
+    f('BRIEF SUMMARY', ps.descriptionModule?.briefSummary),
+    f('DETAILED DESCRIPTION', (ps.descriptionModule?.detailedDescription || '').slice(0, 8000)),
+    f('ARMS', arms),
+    f('INTERVENTIONS', ints),
+    f('PRIMARY OUTCOMES', outs(ps.outcomesModule?.primaryOutcomes)),
+    f('SECONDARY OUTCOMES', outs(ps.outcomesModule?.secondaryOutcomes)),
+    f('SEX ALLOWED', el.sex),
+    f('MINIMUM AGE', el.minimumAge),
+    f('MAXIMUM AGE', el.maximumAge),
+    f('HEALTHY VOLUNTEERS', el.healthyVolunteers),
+    f('ELIGIBILITY CRITERIA', (el.eligibilityCriteria || '').slice(0, 8000)),
+    f('START DATE', dt(st.startDateStruct)),
+    f('PRIMARY COMPLETION DATE', dt(st.primaryCompletionDateStruct)),
+    f('COMPLETION DATE', dt(st.completionDateStruct)),
+    f('COLLABORATORS (other organizations that help fund or run the study)', (ps.sponsorCollaboratorsModule?.collaborators || []).map(c => c.name).join('; ')),
+    f('STUDY OFFICIALS', (ps.contactsLocationsModule?.overallOfficials || []).map(o => [o.name, (o.role || '').replace(/_/g, ' ').toLowerCase(), o.affiliation].filter(Boolean).join(', ')).join('\n')),
+    f('NUMBER OF SITES', (ps.contactsLocationsModule?.locations || []).length),
+    f('SITES', locs),
+    f('CONTACTS', contacts),
+    f('LISTING LAST UPDATED', ps.statusModule?.lastUpdatePostDateStruct?.date)
+  ].join('\n\n');
+}
+const norm = t => String(t || '').toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[^a-z0-9%.]+/g, ' ').trim();
+
+// Reusable on its own (an evaluation script can call it directly with a question list).
+async function answerQuestion(s, question, history){
+  const record = trialRecord(s);
+  const system =
+`You answer questions about ONE clinical trial for a patient, using ONLY the trial record below.
+Rules:
+1. Use only facts in the record. Never use outside knowledge, even if you know the drug or condition. Do not guess or infer what the record does not say.
+2. If the record does not answer the question, set "found" to false and say "Not stated in this listing." Say what the listing does cover if that helps. Fields marked "(not in the record)" are missing; treat them as not stated.
+3. Payment, insurance coverage, side effects, and success rates are usually not listed. Only answer them if the record says so.
+4. Never say the person qualifies or does not qualify, and never give medical advice or an opinion on whether to join. For eligibility, restate the listed criteria and say only the study team decides.
+5. Write at about an 8th grade level, in 1-3 short sentences.
+6. "evidence" must be one short passage copied word for word from the record (under 30 words) that supports the answer. Use "" when found is false.
+Respond with ONLY valid JSON, no markdown: {"found":true or false,"answer":"...","evidence":"..."}
+
+TRIAL RECORD:
+${record}`;
+  // Same request shape as the summary feature (messages only, no separate system field).
+  // The rules and the record go at the top of the first user message.
+  const turns = [];
+  (history || []).slice(-6).forEach(t => { turns.push({ role:'user', content:t.q }); turns.push({ role:'assistant', content:t.raw }); });
+  turns.push({ role:'user', content:question });
+  const messages = turns.map((m, i) => i === 0 ? { role:'user', content: system + '\n\nQUESTION FROM THE PATIENT:\n' + m.content } : m);
+  const r = await fetch(AI_PROXY_URL, {
+    method:'POST', headers:{ 'Content-Type':'application/json' },
+    body: JSON.stringify({ model:'claude-sonnet-4-6', max_tokens:1000, messages })
+  });
+  let data;
+  try { data = await r.json(); } catch(e){ throw new Error('The AI service sent back something unreadable (HTTP ' + r.status + ')'); }
+  if (data && data.error) throw new Error((data.error.message || data.error.type || 'AI service error'));
+  if (!r.ok) throw new Error('AI service returned HTTP ' + r.status);
+  const text = (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('').trim();
+  if (!text) throw new Error('The AI service returned an empty reply');
+  let out;
+  try { out = JSON.parse(text.replace(/```json|```/g, '').trim()); }
+  catch(e){ out = { found:true, answer:text, evidence:'' , unparsed:true }; }
+  out.found = out.found !== false;
+  out.answer = String(out.answer || '');
+  out.evidence = String(out.evidence || '').trim();
+  // Code checks the quote, because the model can misquote.
+  out.verified = !!out.evidence && norm(record).includes(norm(out.evidence));
+  out.raw = text;
+  return out;
+}
+
+function chatSuggestions(s){
+  const ps = s.protocolSection, base = ['How many visits are there?', 'Will I get a placebo?', 'How long does it last?'];
+  if (ps.eligibilityModule?.eligibilityCriteria) base.push('What would exclude me?');
+  base.push('Is there any payment?');
+  return base;
+}
+function renderTurn(t){
+  if (t.pending) return '<div class="q">' + esc(t.q) + '</div><div class="a thinking">Checking the listing…</div>';
+  if (t.error) return '<div class="q">' + esc(t.q) + '</div><div class="a missing"><span class="verdict">Could not answer</span><p>Something went wrong. Try asking again.</p>' + (t.errMsg ? '<p class="src warn">Details: ' + esc(t.errMsg) + '</p>' : '') + '</div>';
+  const miss = !t.found;
+  const src = t.evidence
+    ? (t.verified ? '<p class="src">From the listing: “' + esc(t.evidence) + '”</p>'
+                  : '<p class="src warn">The AI quoted text it could not match to the listing, so double-check this answer on the official page.</p>')
+    : (!miss ? '<p class="src warn">No supporting quote was given, so double-check this answer on the official page.</p>' : '');
+  return '<div class="q">' + esc(t.q) + '</div>' +
+    '<div class="a' + (miss ? ' missing' : '') + '">' +
+      (miss ? '<span class="verdict">Not stated in this listing</span>' : '') +
+      '<p>' + esc(t.answer) + '</p>' + src +
+      (miss ? '<p class="ask-team">The study team may be able to answer this. Contact details are listed above when available.</p>' : '') +
+    '</div>';
+}
+function buildChat(s, host){
+  const id = idOf(s);
+  chats[id] = chats[id] || [];
+  host.className = 'chat';
+  host.innerHTML =
+    '<h3>Ask about this trial</h3>' +
+    '<p class="sub">Answers come only from this trial\u2019s listing. If the listing does not say, you will see “Not stated.” Please leave out your name and personal details.</p>' +
+    '<div class="chat-log" aria-live="polite"></div>' +
+    '<div class="sugg"></div>' +
+    '<form class="chat-form"><input type="text" maxlength="300" aria-label="Your question about this trial" placeholder="Type a question, like “Can I join if I take blood thinners?”" autocomplete="off"><button class="btn" type="submit">Ask</button></form>';
+  const log = host.querySelector('.chat-log'), input = host.querySelector('input'), sendBtn = host.querySelector('button[type=submit]');
+  const draw = () => { log.innerHTML = chats[id].map(renderTurn).join(''); };
+  draw();
+  const sugg = host.querySelector('.sugg');
+  sugg.innerHTML = chatSuggestions(s).map(q => '<button type="button">' + esc(q) + '</button>').join('');
+  sugg.querySelectorAll('button').forEach(b => b.onclick = () => send(b.textContent));
+  async function send(q){
+    q = (q || '').trim();
+    if (!q || sendBtn.disabled) return;
+    const history = chats[id].filter(t => !t.pending && !t.error);
+    const turn = { q, pending:true };
+    chats[id].push(turn); draw(); input.value = ''; sendBtn.disabled = true;
+    try {
+      Object.assign(turn, await answerQuestion(s, q, history), { pending:false });
+    } catch(e){
+      Object.assign(turn, { pending:false, error:true, errMsg:String((e && e.message) || e) });
+    }
+    draw(); sendBtn.disabled = false;
+    log.lastElementChild?.scrollIntoView({ block:'nearest' });
+  }
+  host.querySelector('form').onsubmit = e => { e.preventDefault(); send(input.value); };
+}
+
+/* ---------- match to me ---------- */
+function ageToYears(str){
+  const m = /(\d+)\s*(year|month|week|day)/i.exec(str || '');
+  if (!m) return null;
+  const n = +m[1], u = m[2].toLowerCase();
+  return u === 'year' ? n : u === 'month' ? n / 12 : u === 'week' ? n / 52 : n / 365;
+}
+function readProfile(){
+  const a = parseFloat($('#pAge').value);
+  return { age: isNaN(a) ? '' : a, sex: $('#pSex').value, notes: $('#pNotes').value.trim() };
+}
+// Hard facts are checked by code, not AI, because they are structured and reliable.
+function hardCheck(s, p){
+  const e = s.protocolSection.eligibilityModule || {};
+  if (p.age !== ''){
+    const lo = ageToYears(e.minimumAge), hi = ageToYears(e.maximumAge);
+    if (lo !== null && p.age < lo) return 'Listed minimum age is ' + e.minimumAge + '.';
+    if (hi !== null && p.age >= hi + 1) return 'Listed maximum age is ' + e.maximumAge + '.';
+  }
+  if (p.sex && e.sex && e.sex !== 'ALL' && e.sex !== p.sex) return 'Listed for ' + (e.sex === 'FEMALE' ? 'women' : 'men') + ' only.';
+  return null;
+}
+const MATCH_BATCH = 10;   // trials sent to the AI per request; bigger result sets are split into several requests
+function matchPrompt(p, group){
+  const list = group.map(s => {
+    const ps = s.protocolSection;
+    return '[' + idOf(s) + '] ' + ps.identificationModule.briefTitle +
+      '\nConditions: ' + (ps.conditionsModule?.conditions || []).join(', ') +
+      '\nEligibility: ' + (ps.eligibilityModule?.eligibilityCriteria || 'Not listed').slice(0, 1200);
+  }).join('\n---\n');
+  return `You are helping a patient decide which clinical trials may be worth asking their doctor about. Use ONLY the patient details and the listing text. Never say or imply the patient qualifies; you are judging only whether it is worth asking. Missing information is not a reason to rule a trial out; use "possible" and say what to confirm.
+
+PATIENT: age ${p.age === '' ? 'not given' : p.age}; sex ${p.sex ? p.sex.toLowerCase() : 'not given'}; details: ${p.notes || 'none given'}
+
+TRIALS:
+${list}
+
+Respond with ONLY a JSON array, one object per trial, no markdown:
+[{"id":"the id in brackets","fit":"likely or possible or unlikely","reason":"max 15 words, plain language","check":"max 12 words: the most important thing to confirm with the study team"}]
+"likely" means worth asking about, "possible" means unclear, "unlikely" means the details seem to conflict with the listing.`;
+}
+async function matchTrials(){
+  if (!studies.length){ setMatchMsg('Search for a condition first, then come back and click Match.', true); return; }
+  const p = readProfile();
+  if (p.age === '' && !p.sex && !p.notes){ setMatchMsg('Add your age, sex, or a few details so there is something to match.', true); return; }
+  const btn = $('#match'); btn.disabled = true; setMatchMsg('Comparing your details with the trials…');
+  const info = {}; const cands = []; let hardCount = 0;
+  studies.forEach(s => {
+    const hard = hardCheck(s, p);
+    if (hard){ info[idOf(s)] = { fit:'unlikely', reason:hard, hard:true }; hardCount++; }
+    else cands.push(s);
+  });
+  try{
+    // Every loaded trial is compared, in groups of MATCH_BATCH sent at the same time.
+    const groups = [];
+    for (let i = 0; i < cands.length; i += MATCH_BATCH) groups.push(cands.slice(i, i + MATCH_BATCH));
+    const settled = await Promise.allSettled(groups.map(g => askClaude(matchPrompt(p, g))));
+    let failed = 0;
+    settled.forEach(r => {
+      if (r.status !== 'fulfilled') { failed++; return; }
+      (Array.isArray(r.value) ? r.value : []).forEach(x => {
+        if (x && x.id && ['likely','possible','unlikely'].includes(x.fit)) info[x.id] = { fit:x.fit, reason:x.reason || '', check:x.check || '' };
+      });
+    });
+    if (groups.length && failed === groups.length) throw new Error('every comparison failed');
+    matchInfo = info; matched = true; render();
+    const rated = Object.values(info).filter(x => !x.hard).length;
+    const unrated = studies.length - hardCount - rated;
+    setMatchMsg('Done. ' + hardCount + ' ruled out by age or sex, ' + rated + ' compared by AI' +
+      (unrated > 0 ? ', ' + unrated + ' not rated' + (failed ? ' (some comparisons failed, try again)' : '') : '') + '.');
+  } catch(e){
+    setMatchMsg('Matching did not work this time. Try again in a moment.', true);
+  } finally { btn.disabled = false; }
+}
+
+/* ---------- sample trials (fictional, for demo only) ---------- */
+// Each entry: t title, ph phases, sites [facility, city, state], inc/exc criteria lists, arms [label, type, description].
+// Optional: soon (not yet recruiting), sex, hv (healthy volunteers), alloc, purpose, itype, sponsor, out [measure, time frame].
+const SAMPLE_DATA = {
+  'Asthma': [
+    { t:'Inhaled Drug A for Adults With Moderate Asthma', ph:['PHASE2'],
+      sites:[['Sample General Hospital','Boston','MA'],['Sample Lung Center','Cambridge','MA']],
+      brief:'This study tests whether a new inhaled drug improves breathing in adults whose asthma is not well controlled on their current inhaler.',
+      detail:'Participants visit the clinic every 4 weeks for 24 weeks. About half receive the study drug and half receive a placebo inhaler. Breathing tests are done at each visit.',
+      inc:['Doctor-diagnosed asthma for at least 12 months','Using a daily controller inhaler for at least 3 months','Symptoms not well controlled'],
+      exc:['Current smoker','Hospitalized for asthma in the last 30 days','Pregnant or breastfeeding'],
+      min:'18 Years', max:'65 Years',
+      arms:[['Inhaled Drug A','EXPERIMENTAL','Drug A inhaled twice daily.'],['Placebo inhaler','PLACEBO_COMPARATOR','Inhaler with no active drug.']],
+      out:['Change in breathing test score','24 weeks'] },
+    { t:'Daily Pill B Compared With Usual Inhaler in Children With Asthma', ph:['PHASE3'],
+      sites:[["Sample Children's Hospital",'Boston','MA']],
+      brief:'This study compares a once-daily pill with the usual inhaler for keeping asthma under control in children.',
+      detail:'Children take either the pill or the usual inhaler for 12 months. Families visit every 3 months and keep a symptom diary.',
+      inc:['Doctor-diagnosed asthma','Parent or guardian able to attend visits'],
+      exc:['Other chronic lung disease','Allergy to study drug ingredients'],
+      min:'6 Years', max:'17 Years',
+      arms:[['Pill B','EXPERIMENTAL','Pill B once daily.'],['Usual inhaler','ACTIVE_COMPARATOR','Standard daily inhaler.']],
+      out:['Number of asthma flare-ups','12 months'] },
+    { t:'Safety Study of Injection C in Adults With Mild Asthma', ph:['PHASE1'],
+      sites:[['Sample Research Institute','Boston','MA']],
+      brief:'This early study looks at how safe an injected medicine is and what dose works best in adults with mild asthma.',
+      detail:'Participants stay at the research unit for 2 nights after the first injection, then return for 6 follow-up visits over 3 months.',
+      inc:['Mild asthma, well controlled','Body mass index between 18 and 32'],
+      exc:['Any other long-term illness','Taking steroid tablets in the last 3 months'],
+      min:'18 Years', max:'45 Years',
+      arms:[['Injection C','EXPERIMENTAL','Single injection at one of three doses.']],
+      out:['Number and severity of side effects','3 months'] },
+    { t:'Sleep Quality and Asthma Symptoms in Women', ph:[],
+      sites:[["Sample Women's Health Center",'Houston','TX']],
+      brief:'This observational study follows how sleep changes with asthma symptoms over the menstrual cycle. No study drug is given.',
+      detail:'Participants wear a sleep tracker for 3 months and answer a short daily survey. There are two in-person visits.',
+      inc:['Adult woman with asthma','Regular menstrual cycles'],
+      exc:['Night shift work','Currently pregnant'],
+      min:'18 Years', max:'50 Years', sex:'FEMALE', alloc:'NA', purpose:'OTHER', itype:'OTHER', sponsor:'Sample University (fictional)',
+      arms:[['Observation only','NO_INTERVENTION','No study treatment.']],
+      out:['Nights with poor sleep','3 months'] },
+    { t:'Injection D for Severe Allergic Asthma', ph:['PHASE3'], soon:true,
+      sites:[['Sample Respiratory Institute','Chicago','IL'],['Sample General Hospital','Houston','TX']],
+      brief:'This study tests an injection given every 4 weeks to see whether it reduces asthma flare-ups in people with severe allergic asthma.',
+      detail:'Participants come to the clinic every 4 weeks for a year to receive an injection of either the study drug or a placebo and to have breathing tests.',
+      inc:['Severe asthma despite high-dose inhaler plus a second controller medicine','At least 2 asthma flare-ups needing steroid tablets in the past year','Positive allergy blood test'],
+      exc:['Current smoker','Treated with another biologic medicine in the last 6 months','Known parasite infection'],
+      min:'12 Years', max:'75 Years',
+      arms:[['Injection D','EXPERIMENTAL','Injection every 4 weeks.'],['Placebo injection','PLACEBO_COMPARATOR','Injection with no active drug.']],
+      out:['Number of asthma flare-ups','52 weeks'] }
+  ],
+  'Type 2 diabetes': [
+    { t:'Weekly Injection E Compared With Daily Insulin in Type 2 Diabetes', ph:['PHASE3'],
+      sites:[['Sample Diabetes Center','Houston','TX'],['Sample Endocrine Clinic','Chicago','IL']],
+      brief:'This study compares a once-weekly injection with daily insulin for lowering blood sugar in adults whose diabetes is not controlled on metformin.',
+      detail:'Participants are assigned by chance to the weekly injection or a daily insulin pen for 18 months. Visits are every 3 months with blood tests at each one.',
+      inc:['Type 2 diabetes for at least 6 months','A1C between 7.5% and 10.5%','Taking metformin at a stable dose'],
+      exc:['Type 1 diabetes','History of pancreatitis','Severe kidney disease','Pregnant or planning pregnancy'],
+      min:'18 Years', max:'75 Years',
+      arms:[['Weekly Injection E','EXPERIMENTAL','Injection once a week.'],['Daily insulin','ACTIVE_COMPARATOR','Long-acting insulin once a day.']],
+      out:['Change in A1C','18 months'] },
+    { t:'Once-Daily Pill F to Lower Blood Sugar', ph:['PHASE2'],
+      sites:[['Sample Metabolic Research Center','Houston','TX'],['Sample Medical Center','Atlanta','GA']],
+      brief:'This study tests whether a new daily pill lowers blood sugar in adults with type 2 diabetes who are overweight.',
+      detail:'Participants take a pill every day for 6 months. Some receive a placebo. Visits are monthly for the first 3 months, then every 6 weeks.',
+      inc:['Type 2 diabetes','A1C between 7.0% and 9.5%','Body mass index of 27 or higher'],
+      exc:['Taking insulin','Heart attack or stroke in the last 6 months','Liver disease'],
+      min:'30 Years', max:'70 Years',
+      arms:[['Pill F','EXPERIMENTAL','Pill F once daily.'],['Placebo pill','PLACEBO_COMPARATOR','Pill with no active drug.']],
+      out:['Change in A1C','24 weeks'] },
+    { t:'Text-Message Coaching and Blood Sugar Control', ph:[],
+      sites:[['Sample Community Health Center','Chicago','IL'],['Sample Primary Care Clinic','Boston','MA']],
+      brief:'This study tests whether short coaching messages about food, activity, and medicine help adults keep their blood sugar in range.',
+      detail:'Participants receive a few text messages each week for 6 months and check in with a health coach by phone once a month. No study medicine is given.',
+      inc:['Type 2 diabetes','Most recent A1C of 8.0% or higher','Own a mobile phone that can receive texts'],
+      exc:['Unable to read texts in English or Spanish','Planning to move away within 6 months'],
+      min:'18 Years', alloc:'RANDOMIZED', purpose:'SUPPORTIVE_CARE', itype:'BEHAVIORAL', sponsor:'Sample University (fictional)',
+      arms:[['Text-message coaching','EXPERIMENTAL','Texts plus monthly coach calls.'],['Usual care','ACTIVE_COMPARATOR','Regular care from their own doctor.']],
+      out:['Change in A1C','6 months'] },
+    { t:'Safety and Dose Study of Oral Drug G in Type 2 Diabetes', ph:['PHASE1'], soon:true,
+      sites:[['Sample Research Unit','Los Angeles','CA']],
+      brief:'This early study looks at the safety of a new pill and how the body handles it in adults with type 2 diabetes.',
+      detail:'Participants stay at the research unit for 3 nights, then return for 5 visits over 2 months. Blood is drawn many times on the first days.',
+      inc:['Type 2 diabetes treated with diet or metformin only','Body mass index between 20 and 35'],
+      exc:['Taking any other diabetes medicine','Kidney or liver disease','Smoker'],
+      min:'21 Years', max:'60 Years',
+      arms:[['Oral Drug G','EXPERIMENTAL','Single pill at one of four dose levels.']],
+      out:['Number and severity of side effects','2 months'] },
+    { t:'Long-Term Follow-Up of an Approved Diabetes Medicine in Older Adults', ph:['PHASE4'],
+      sites:[['Sample Geriatrics Center','Boston','MA'],['Sample Medical Center','Philadelphia','PA']],
+      brief:'This study follows older adults who already take an approved diabetes medicine to learn about its long-term safety.',
+      detail:'Participants keep taking their medicine as prescribed by their own doctor. The study adds a yearly visit and a short check-in call every 3 months for 3 years.',
+      inc:['Age 65 or older','Taking the approved medicine for at least 1 year'],
+      exc:['On dialysis','Memory problems that prevent giving consent'],
+      min:'65 Years', max:'90 Years', alloc:'NA', purpose:'OTHER',
+      arms:[['Approved medicine','OTHER','Continues usual prescription.']],
+      out:['Number of low blood sugar events','3 years'] }
+  ],
+  'ALS': [
+    { t:'Infusion H to Slow Disease Progression in ALS', ph:['PHASE3'],
+      sites:[['Sample Neuroscience Institute','Chicago','IL'],['Sample General Hospital','Boston','MA']],
+      brief:'This study tests whether a monthly infusion slows the loss of muscle function in people with amyotrophic lateral sclerosis (ALS).',
+      detail:'Participants receive an infusion every 4 weeks for 48 weeks. Some receive a placebo. Strength and breathing tests are done at each visit.',
+      inc:['Diagnosis of ALS within the last 24 months','Breathing capacity of 60% or more of expected'],
+      exc:['Uses a breathing machine all day','Another serious nerve disease','Previous gene therapy'],
+      min:'18 Years', max:'80 Years',
+      arms:[['Infusion H','EXPERIMENTAL','Infusion every 4 weeks.'],['Placebo infusion','PLACEBO_COMPARATOR','Infusion with no active drug.']],
+      out:['Change in ALS function rating score','48 weeks'] },
+    { t:'Daily Oral Supplement I in Early ALS', ph:['PHASE2'],
+      sites:[['Sample Neurology Clinic','Chicago','IL'],['Sample Medical Center','New York','NY']],
+      brief:'This study tests whether a daily powder mixed into a drink is safe and slows decline in early ALS.',
+      detail:'Participants take the supplement or placebo every day for 6 months and visit the clinic once a month.',
+      inc:['Diagnosis of ALS','Able to swallow liquids safely','Taking riluzole at a stable dose, or not taking it'],
+      exc:['Feeding tube','Severe kidney disease','Pregnant or breastfeeding'],
+      min:'18 Years', max:'75 Years',
+      arms:[['Supplement I','EXPERIMENTAL','Powder mixed in a drink daily.'],['Placebo powder','PLACEBO_COMPARATOR','Powder with no active ingredient.']],
+      out:['Change in ALS function rating score','24 weeks'] },
+    { t:'Breathing Muscle Training Device in People With ALS', ph:[],
+      sites:[['Sample Rehabilitation Hospital','Chicago','IL'],['Sample Medical Center','Atlanta','GA']],
+      brief:'This study tests whether 15 minutes a day with a hand-held breathing trainer helps keep breathing muscles stronger.',
+      detail:'Participants use the device at home every day for 6 months. Some use a device set to no resistance. Breathing strength is measured at the clinic every 2 months.',
+      inc:['Diagnosis of ALS','Mild breathing muscle weakness','Able to hold a mouthpiece'],
+      exc:['Collapsed lung in the last year','Uses a breathing machine during the day'],
+      min:'18 Years', itype:'DEVICE', sponsor:'Sample Device Co (fictional)',
+      arms:[['Active trainer','EXPERIMENTAL','Device with adjustable resistance.'],['Sham trainer','SHAM_COMPARATOR','Device with no resistance.']],
+      out:['Change in breathing muscle strength','6 months'] },
+    { t:'Blood Markers of ALS Over Time', ph:[],
+      sites:[['Sample Neuroscience Institute','Chicago','IL'],['Sample General Hospital','Boston','MA'],['Sample Medical Center','New York','NY']],
+      brief:'This observational study collects blood samples over time to find markers that track how ALS changes. No study drug is given.',
+      detail:'Participants give a blood sample and complete a short function questionnaire every 3 months for 2 years. People without ALS are also invited to join as comparison volunteers.',
+      inc:['Diagnosis of ALS, or no neurological disease (comparison group)'],
+      exc:['Blood clotting disorder','Taking blood thinners that prevent blood draws'],
+      min:'18 Years', hv:true, alloc:'NA', purpose:'OTHER', itype:'OTHER', sponsor:'Sample University (fictional)',
+      arms:[['People with ALS','NO_INTERVENTION','Blood samples only.'],['Comparison volunteers','NO_INTERVENTION','Blood samples only.']],
+      out:['Change in blood marker levels','2 years'] }
+  ],
+  'Breast cancer': [
+    { t:'Targeted Pill J After Surgery for Early Breast Cancer', ph:['PHASE3'],
+      sites:[['Sample Cancer Center','New York','NY'],['Sample General Hospital','Boston','MA']],
+      brief:'This study tests whether a daily pill taken after surgery lowers the chance that early breast cancer returns.',
+      detail:'Participants take Pill J or a placebo every day for 2 years, along with their usual hormone therapy. Visits and scans are every 3 months.',
+      inc:['Stage I to III hormone-receptor-positive breast cancer','Surgery completed in the last 12 weeks'],
+      exc:['Cancer has spread to other organs','Heart failure','Pregnant or breastfeeding'],
+      min:'18 Years', max:'80 Years',
+      arms:[['Pill J plus hormone therapy','EXPERIMENTAL','Pill J daily.'],['Placebo plus hormone therapy','PLACEBO_COMPARATOR','Placebo daily.']],
+      out:['Time until the cancer returns','5 years'] },
+    { t:'Combination Infusion K for Spread Triple-Negative Breast Cancer', ph:['PHASE2'],
+      sites:[['Sample Oncology Institute','Houston','TX'],['Sample Cancer Hospital','Philadelphia','PA']],
+      brief:'This study tests two infusion medicines given together for triple-negative breast cancer that has spread to other parts of the body.',
+      detail:'Participants receive infusions every 3 weeks until the cancer grows or side effects are too hard to manage. Scans are done every 9 weeks.',
+      inc:['Triple-negative breast cancer that has spread','No more than 2 earlier treatments for spread cancer'],
+      exc:['Brain spread that has not been treated','Autoimmune disease needing treatment','Serious infection'],
+      min:'18 Years', max:'75 Years',
+      arms:[['Combination Infusion K','EXPERIMENTAL','Two infusion medicines every 3 weeks.']],
+      out:['Share of people whose tumors shrink','24 weeks'] },
+    { t:'Exercise Program During Chemotherapy for Breast Cancer', ph:[],
+      sites:[['Sample Wellness Center','Los Angeles','CA'],['Sample Cancer Center','Seattle','WA']],
+      brief:'This study tests whether a supervised exercise program during chemotherapy reduces tiredness and helps people keep up their treatment.',
+      detail:'Participants attend 3 supervised sessions a week for the length of their chemotherapy, about 4 to 6 months. The comparison group gets a printed activity guide.',
+      inc:['Starting chemotherapy for breast cancer','Doctor says it is safe to exercise'],
+      exc:['Cancer in the bones','Unable to walk without help'],
+      min:'18 Years', sex:'FEMALE', itype:'BEHAVIORAL', purpose:'SUPPORTIVE_CARE', sponsor:'Sample University (fictional)',
+      arms:[['Supervised exercise','EXPERIMENTAL','3 sessions per week.'],['Activity guide','ACTIVE_COMPARATOR','Printed guide, no sessions.']],
+      out:['Change in tiredness score','6 months'] },
+    { t:'Shorter Radiation Schedule After Lumpectomy', ph:['PHASE3'], soon:true,
+      sites:[['Sample Radiation Oncology Center','Boston','MA'],['Sample Cancer Hospital','Chicago','IL']],
+      brief:'This study compares one week of radiation with the usual three weeks for older women after breast-conserving surgery.',
+      detail:'Participants are assigned by chance to a 1-week or 3-week radiation schedule. Follow-up visits are every 6 months for 5 years.',
+      inc:['Early-stage breast cancer removed by lumpectomy','Cancer removed with clear edges'],
+      exc:['Cancer in the lymph nodes','Earlier radiation to the chest','Connective tissue disease affecting skin'],
+      min:'50 Years', sex:'FEMALE', itype:'RADIATION', sponsor:'Sample Medical Center (fictional)',
+      arms:[['1-week schedule','EXPERIMENTAL','5 daily treatments.'],['3-week schedule','ACTIVE_COMPARATOR','15 daily treatments.']],
+      out:['Cancer returning in the same breast','5 years'] },
+    { t:'Imaging Agent L to Find Breast Cancer Spread Earlier', ph:['PHASE1'],
+      sites:[['Sample Imaging Research Center','Houston','TX']],
+      brief:'This early study checks the safety of a new scan dye and how well it shows breast cancer that has spread to the lymph nodes.',
+      detail:'Participants receive one injection of the dye before a scan, then a follow-up call after 1 week and a visit after 1 month.',
+      inc:['Newly diagnosed breast cancer','Planned surgery or lymph node biopsy'],
+      exc:['Allergy to scan dyes','Kidney disease','Pregnant or breastfeeding'],
+      min:'18 Years', max:'80 Years', purpose:'DIAGNOSTIC', itype:'DIAGNOSTIC_TEST',
+      arms:[['Imaging Agent L','EXPERIMENTAL','Single injection before the scan.']],
+      out:['Number and severity of side effects','1 month'] }
+  ],
+  'Depression': [
+    { t:'Nasal Spray M for Depression That Has Not Responded to Treatment', ph:['PHASE3'],
+      sites:[['Sample Behavioral Health Institute','Boston','MA'],['Sample Medical Center','New York','NY']],
+      brief:'This study tests a nasal spray used under supervision for adults whose depression has not improved with other medicines.',
+      detail:'Participants visit the clinic twice a week for 4 weeks to use the spray and stay for 2 hours afterward, then visit weekly for 8 more weeks.',
+      inc:['Major depression','Did not improve with at least 2 antidepressants in the current episode','Has someone who can take them home after visits'],
+      exc:['Psychosis or bipolar disorder','Substance use disorder in the last 6 months','Uncontrolled high blood pressure'],
+      min:'18 Years', max:'64 Years',
+      arms:[['Nasal Spray M','EXPERIMENTAL','Spray at the clinic twice weekly.'],['Placebo spray','PLACEBO_COMPARATOR','Spray with no active drug.']],
+      out:['Change in depression rating score','4 weeks'] },
+    { t:'Online Cognitive Therapy Program for Mild to Moderate Depression', ph:[],
+      sites:[['Sample University Counseling Research Lab','Seattle','WA'],['Sample Health System','Chicago','IL']],
+      brief:'This study tests an 8-week online program that teaches skills for managing low mood, with support from a coach by message.',
+      detail:'Participants complete one online lesson a week and message a coach. The comparison group joins a waiting list and receives the program after 8 weeks.',
+      inc:['Mild to moderate depression symptoms','Internet access','Able to read English'],
+      exc:['Currently in counseling for depression','Severe depression needing urgent care','Bipolar disorder'],
+      min:'18 Years', itype:'BEHAVIORAL', purpose:'TREATMENT', sponsor:'Sample University (fictional)',
+      arms:[['Online program','EXPERIMENTAL','8 weekly lessons plus coach messages.'],['Waiting list','NO_INTERVENTION','Program offered after 8 weeks.']],
+      out:['Change in depression rating score','8 weeks'] },
+    { t:'Daily Pill N for Depression in Adults Over 60', ph:['PHASE2'],
+      sites:[['Sample Geriatric Psychiatry Clinic','Philadelphia','PA'],['Sample Medical Center','Atlanta','GA']],
+      brief:'This study tests whether a daily pill relieves depression in older adults with fewer side effects than common medicines.',
+      detail:'Participants take a pill every day for 12 weeks and visit the clinic every 2 weeks. Some take a placebo.',
+      inc:['Depression diagnosed by a doctor','Age 60 or older'],
+      exc:['Dementia','Taking blood thinners','History of seizures'],
+      min:'60 Years', max:'85 Years',
+      arms:[['Pill N','EXPERIMENTAL','Pill N once daily.'],['Placebo pill','PLACEBO_COMPARATOR','Pill with no active drug.']],
+      out:['Change in depression rating score','12 weeks'] },
+    { t:'Light Therapy Lamp for Winter Depression', ph:[],
+      sites:[['Sample Sleep and Mood Center','Seattle','WA']],
+      brief:'This study tests whether 30 minutes of bright light each morning improves mood in people whose depression returns every winter.',
+      detail:'Participants use a light lamp at home each morning for 6 weeks. The comparison group uses a dim lamp. Mood is rated at the clinic every 2 weeks.',
+      inc:['Depression that comes back each fall or winter','Currently having symptoms'],
+      exc:['Eye disease affecting the retina','Taking medicines that make the eyes sensitive to light','Bipolar disorder'],
+      min:'18 Years', max:'65 Years', itype:'DEVICE', sponsor:'Sample Device Co (fictional)',
+      arms:[['Bright light lamp','EXPERIMENTAL','30 minutes each morning.'],['Dim light lamp','SHAM_COMPARATOR','Dim lamp, same schedule.']],
+      out:['Change in depression rating score','6 weeks'] },
+    { t:'Low-Dose Compound O for Teens With Depression', ph:['PHASE2'], soon:true,
+      sites:[["Sample Children's Hospital",'Boston','MA'],['Sample Youth Mental Health Center','Chicago','IL']],
+      brief:'This study tests the safety and early benefit of a low-dose daily pill for teenagers with depression.',
+      detail:'Teens take a pill every day for 10 weeks. A parent or guardian attends visits. Visits are weekly for the first month, then every 2 weeks.',
+      inc:['Depression diagnosed by a doctor','Parent or guardian agrees to take part'],
+      exc:['Psychosis','Weight under 40 kg','Taking another antidepressant'],
+      min:'13 Years', max:'17 Years',
+      arms:[['Compound O','EXPERIMENTAL','Low-dose pill daily.'],['Placebo pill','PLACEBO_COMPARATOR','Pill with no active drug.']],
+      out:['Change in depression rating score','10 weeks'] }
+  ],
+  'Heart failure': [
+    { t:'Daily Pill P to Reduce Hospital Stays in Heart Failure', ph:['PHASE3'],
+      sites:[['Sample Heart Hospital','Houston','TX'],['Sample Medical Center','Atlanta','GA']],
+      brief:'This study tests whether adding a daily pill to usual medicines lowers hospital stays in people whose heart pumps weakly.',
+      detail:'Participants take Pill P or a placebo every day for 2 years and visit every 3 months. Blood tests check kidney function.',
+      inc:['Heart failure with weak pumping (ejection fraction 40% or less)','Stable on standard heart failure medicines'],
+      exc:['Heart attack in the last 3 months','Severe kidney disease','Pregnant or breastfeeding'],
+      min:'40 Years', max:'85 Years',
+      arms:[['Pill P','EXPERIMENTAL','Pill P daily with usual medicines.'],['Placebo pill','PLACEBO_COMPARATOR','Placebo daily with usual medicines.']],
+      out:['Time to first hospital stay or death from heart causes','2 years'] },
+    { t:'Home Scale and App to Catch Heart Failure Flare-Ups Early', ph:[],
+      sites:[['Sample Heart Institute','Chicago','IL'],['Sample Medical Center','Philadelphia','PA']],
+      brief:'This study tests whether a connected scale and phone app that track daily weight can help prevent hospital stays.',
+      detail:'Participants weigh themselves each morning and answer 3 app questions. A nurse calls if the numbers suggest fluid build-up. The study lasts 6 months.',
+      inc:['In the hospital for heart failure in the last 6 months','Owns a smartphone'],
+      exc:['On dialysis','Lives in a nursing home'],
+      min:'18 Years', itype:'DEVICE', purpose:'SUPPORTIVE_CARE', sponsor:'Sample Device Co (fictional)',
+      arms:[['Scale, app, and nurse calls','EXPERIMENTAL','Daily tracking with nurse follow-up.'],['Usual care','ACTIVE_COMPARATOR','Regular care from their own doctor.']],
+      out:['Hospital stays','6 months'] },
+    { t:'Implantable Sensor Q Compared With Usual Care', ph:[],
+      sites:[['Sample Cardiac Center','New York','NY'],['Sample Heart Hospital','Los Angeles','CA']],
+      brief:'This study tests a small sensor placed in a blood vessel that sends heart pressure readings to the care team.',
+      detail:'Participants have a short procedure to place the sensor, then send a reading from home each day. Medicines are adjusted based on the readings. Follow-up is 12 months.',
+      inc:['Heart failure symptoms','At least one hospital stay for heart failure in the last year'],
+      exc:['Cannot take blood thinners','Very small blood vessels on scan','Active infection'],
+      min:'21 Years', max:'85 Years', itype:'DEVICE', sponsor:'Sample Device Co (fictional)',
+      arms:[['Sensor and pressure-guided care','EXPERIMENTAL','Sensor placed; daily readings.'],['Usual care','ACTIVE_COMPARATOR','Sensor placed but readings not used.']],
+      out:['Hospital stays for heart failure','12 months'] },
+    { t:'Injection R for Heart Failure With Normal Pumping Strength', ph:['PHASE2'], soon:true,
+      sites:[['Sample Cardiovascular Research Center','Boston','MA'],['Sample Heart Hospital','Houston','TX']],
+      brief:'This study tests a twice-monthly injection for people whose heart pumps normally but is stiff and does not fill well.',
+      detail:'Participants inject themselves at home every 2 weeks after training, for 6 months. They visit the clinic monthly for walking tests and blood tests.',
+      inc:['Heart failure with normal pumping strength (ejection fraction 50% or more)','Shortness of breath with activity'],
+      exc:['Very low blood pressure','Severe valve disease','Type 1 diabetes'],
+      min:'50 Years', max:'90 Years',
+      arms:[['Injection R','EXPERIMENTAL','Injection every 2 weeks.'],['Placebo injection','PLACEBO_COMPARATOR','Injection with no active drug.']],
+      out:['Change in 6-minute walking distance','6 months'] },
+    { t:'Salt Substitute in Older Adults With Heart Failure', ph:[],
+      sites:[['Sample Community Health Center','Atlanta','GA'],['Sample Heart Hospital','Houston','TX']],
+      brief:'This study tests whether swapping regular salt for a potassium-based salt substitute lowers blood pressure and fluid build-up.',
+      detail:'Participants receive free packets of either the substitute or regular salt for 6 months. Blood pressure and potassium levels are checked every month.',
+      inc:['Heart failure','Cooks or eats most meals at home'],
+      exc:['Kidney disease','Taking potassium supplements or certain water pills','Pregnant'],
+      min:'55 Years', itype:'DIETARY_SUPPLEMENT', purpose:'PREVENTION', sponsor:'Sample University (fictional)',
+      arms:[['Salt substitute','EXPERIMENTAL','Potassium-based salt substitute.'],['Regular salt','ACTIVE_COMPARATOR','Usual table salt.']],
+      out:['Change in blood pressure','6 months'] }
+  ],
+  "Alzheimer's disease": [
+    { t:"Monthly Infusion S in Early Alzheimer's Disease", ph:['PHASE3'],
+      sites:[['Sample Memory Center','Boston','MA'],['Sample Medical Center','New York','NY']],
+      brief:"This study tests whether a monthly infusion slows memory and thinking decline in people with early Alzheimer's disease.",
+      detail:'Participants receive an infusion every 4 weeks for 18 months. Brain scans are done at the start and at intervals. A study partner such as a family member attends visits.',
+      inc:["Mild memory problems or mild dementia due to Alzheimer's",'Brain scan or spinal fluid test showing amyloid','Has a study partner who can attend visits'],
+      exc:['Bleeding in the brain on scan','Taking blood thinners','Cannot have an MRI scan'],
+      min:'55 Years', max:'80 Years',
+      arms:[['Infusion S','EXPERIMENTAL','Infusion every 4 weeks.'],['Placebo infusion','PLACEBO_COMPARATOR','Infusion with no active drug.']],
+      out:['Change in memory and thinking score','18 months'] },
+    { t:'Daily Pill T for Memory Symptoms', ph:['PHASE2'],
+      sites:[['Sample Neurology Clinic','Philadelphia','PA'],['Sample Memory Center','Chicago','IL']],
+      brief:"This study tests whether a daily pill improves memory and daily activities in people with mild to moderate Alzheimer's disease.",
+      detail:'Participants take Pill T or a placebo every day for 6 months and visit every month. A caregiver answers questions about daily activities.',
+      inc:["Mild to moderate Alzheimer's disease",'Taking a stable dose of memory medicine, or none for 3 months','Has a caregiver'],
+      exc:["Parkinson's disease",'Stroke in the last year','Serious heart rhythm problems'],
+      min:'60 Years', max:'85 Years',
+      arms:[['Pill T','EXPERIMENTAL','Pill T once daily.'],['Placebo pill','PLACEBO_COMPARATOR','Pill with no active drug.']],
+      out:['Change in memory and thinking score','24 weeks'] },
+    { t:'Brain Games and Walking Program for Memory Concerns', ph:[],
+      sites:[['Sample Healthy Aging Center','Seattle','WA'],['Sample Senior Wellness Center','Atlanta','GA']],
+      brief:'This study tests whether combining walking groups with computer brain games helps protect memory in older adults with mild memory concerns.',
+      detail:'Participants join 3 walking sessions a week and do 20 minutes of brain games at home on 4 days a week for 12 months.',
+      inc:['Mild memory concerns noticed by self or family','Able to walk for 10 minutes'],
+      exc:["Diagnosis of dementia",'Heart condition that limits exercise'],
+      min:'60 Years', itype:'BEHAVIORAL', purpose:'PREVENTION', sponsor:'Sample University (fictional)',
+      arms:[['Walking and brain games','EXPERIMENTAL','Group walks plus home brain games.'],['Health education','ACTIVE_COMPARATOR','Monthly health talks.']],
+      out:['Change in memory and thinking score','12 months'] },
+    { t:"Blood Test U to Detect Alzheimer's Changes", ph:[],
+      sites:[['Sample Memory Center','Boston','MA'],['Sample Research Hospital','Los Angeles','CA']],
+      brief:"This observational study checks how well a blood test picks up the brain changes of Alzheimer's disease. No study treatment is given.",
+      detail:'Participants give blood samples and take memory tests at the start and again after 2 years. Some also have a brain scan.',
+      inc:["Memory concerns, or no memory problems (comparison group)"],
+      exc:['Stroke in the last 6 months','Cannot have blood drawn'],
+      min:'50 Years', max:'85 Years', hv:true, alloc:'NA', purpose:'DIAGNOSTIC', itype:'DIAGNOSTIC_TEST', sponsor:'Sample University (fictional)',
+      arms:[['Memory concerns','NO_INTERVENTION','Blood tests and memory tests.'],['No memory concerns','NO_INTERVENTION','Blood tests and memory tests.']],
+      out:['Agreement between blood test and brain scan','2 years'] },
+    { t:"Evening Medicine V for Agitation in Alzheimer's Disease", ph:['PHASE3'], soon:true,
+      sites:[['Sample Geriatric Psychiatry Clinic','Houston','TX']],
+      brief:"This study tests whether an evening medicine reduces agitation in people with Alzheimer's disease who live at home.",
+      detail:'Participants take the medicine or a placebo every evening for 12 weeks. Caregivers report agitation symptoms at each visit. Visits are every 2 weeks.',
+      inc:["Alzheimer's disease with agitation",'Lives at home or with a caregiver'],
+      exc:["Parkinson's disease",'Fall with injury in the last 3 months','Taking another medicine for agitation'],
+      min:'55 Years', max:'95 Years',
+      arms:[['Medicine V','EXPERIMENTAL','Taken each evening.'],['Placebo','PLACEBO_COMPARATOR','Taken each evening.']],
+      out:['Change in agitation rating score','12 weeks'] }
+  ]
+};
+function mk(n, cond, d){
+  const elig = 'Inclusion Criteria:\n' + d.inc.map(x => '- ' + x).join('\n') + '\n\nExclusion Criteria:\n' + d.exc.map(x => '- ' + x).join('\n');
+  const out = d.out || ['Change in main symptom score', '24 weeks'];
+  return { protocolSection: {
+    identificationModule:{ nctId:'SAMPLE-' + n, briefTitle:'[SAMPLE] ' + d.t },
+    statusModule:{ overallStatus: d.soon ? 'NOT_YET_RECRUITING' : 'RECRUITING', lastUpdatePostDateStruct:{ date:'Sample data' } },
+    sponsorCollaboratorsModule:{ leadSponsor:{ name: d.sponsor || 'Sample Pharma (fictional)' } },
+    designModule:{ phases: d.ph || [], designInfo:{ allocation: d.alloc || 'RANDOMIZED', primaryPurpose: d.purpose || 'TREATMENT' } },
+    conditionsModule:{ conditions:[cond] },
+    descriptionModule:{ briefSummary:d.brief, detailedDescription:d.detail },
+    armsInterventionsModule:{ armGroups: d.arms.map(a => ({ label:a[0], type:a[1], description:a[2] })), interventions:[{ type: d.itype || 'DRUG', name:d.arms[0][0] }] },
+    outcomesModule:{ primaryOutcomes:[{ measure:out[0], timeFrame:out[1] }] },
+    eligibilityModule:{ eligibilityCriteria:elig, sex: d.sex || 'ALL', minimumAge:d.min, maximumAge:d.max, healthyVolunteers: d.hv ? 'true' : 'false' },
+    contactsLocationsModule:{ locations: d.sites.map(x => ({ facility:x[0], city:x[1], state:x[2] })), centralContacts:[] }
+  }};
+}
+const SAMPLE_STUDIES = [];
+(function buildSamples(){
+  let n = 0;
+  Object.entries(SAMPLE_DATA).forEach(([cond, list]) => list.forEach(d => SAMPLE_STUDIES.push(mk(++n, cond, d))));
+})();
+const SAMPLE_CONDITIONS = Object.keys(SAMPLE_DATA);
+$('#sampleHint').textContent = 'Sample trials (fictional) are available for: ' + SAMPLE_CONDITIONS.join(', ') + '. Pick one above, then choose "explore sample trials".';
+
+function loadSamples(){
+  resetMatch();
+  const cond = getCond();
+  const soonOk = $('#status').value.includes('NOT_YET');
+  const pool = SAMPLE_STUDIES.filter(s => soonOk || s.protocolSection.statusModule.overallStatus === 'RECRUITING');
+  const picked = cond ? pool.filter(s => s.protocolSection.conditionsModule.conditions.includes(cond)) : [];
+  let note;
+  if (picked.length){
+    studies = picked;
+    note = 'Showing ' + picked.length + ' fictional sample trials for ' + cond + '. Real searches use ClinicalTrials.gov.';
+  } else {
+    studies = pool;
+    note = (cond ? 'There are no sample trials for "' + cond + '". ' : '') + 'Showing all ' + pool.length + ' fictional sample trials, covering ' + SAMPLE_CONDITIONS.join(', ') + '.';
+  }
+  total = studies.length;
+  query = { cond: cond || '', city: $('#city').value.trim() };
+  renderChips(); render();
+  setMsg(note);
+}
+
+
+/* ---------- load a saved ClinicalTrials.gov search (snapshot) ---------- */
+function apiUrlForForm(){
+  const cond = getCond();
+  const p = new URLSearchParams({ 'filter.overallStatus': $('#status').value, 'pageSize': '50', 'countTotal': 'true' });
+  if (cond) p.set('query.cond', cond);
+  const city = $('#city').value.trim();
+  if (city) p.set('query.locn', city);
+  return 'https://clinicaltrials.gov/api/v2/studies?' + p.toString();
+}
+function pullStudies(data){
+  if (Array.isArray(data)) return data;
+  if (data && Array.isArray(data.studies)) return data.studies;
+  if (data && data.protocolSection) return [data];
+  return [];
+}
+const validStudy = s => !!(s && s.protocolSection && s.protocolSection.identificationModule && s.protocolSection.identificationModule.nctId);
+async function loadFiles(files){
+  if (!files.length) return;
+  const seen = new Set(), keep = [];
+  let skipped = 0, bad = [], reported = 0;
+  for (const f of files){
+    try {
+      const data = JSON.parse(await f.text());
+      const list = pullStudies(data);
+      if (typeof data.totalCount === 'number') reported += data.totalCount;
+      if (!list.length) { bad.push(f.name); continue; }
+      list.forEach(s => {
+        if (!validStudy(s)) { skipped++; return; }
+        const id = idOf(s);
+        if (seen.has(id)) return;
+        seen.add(id); keep.push(s);
+      });
+    } catch(e){ bad.push(f.name); }
+  }
+  const m = $('#msg');
+  if (!keep.length){
+    m.className = 'err';
+    m.textContent = 'Could not find any trials in ' + (bad.length ? bad.join(', ') : 'that file') + '. Make sure it is the JSON page from the ClinicalTrials.gov link above, saved as a .json file.';
+    return;
+  }
+  resetMatch();
+  studies = keep;
+  total = files.length === 1 && reported ? reported : keep.length;
+  query = { cond: '', city: $('#city').value.trim() };
+  renderChips(); render();
+  setMsg('Loaded ' + keep.length + ' real trial' + (keep.length === 1 ? '' : 's') + ' from ' + (files.length === 1 ? files[0].name : files.length + ' files') +
+    '. This is a snapshot from when the file was saved, not a live search.' +
+    (skipped ? ' ' + skipped + ' entr' + (skipped === 1 ? 'y was' : 'ies were') + ' skipped because they were incomplete.' : '') +
+    (bad.length ? ' Could not read: ' + bad.join(', ') + '.' : ''));
+}
+
+/* ---------- wiring ---------- */
+$('#go').onclick = search;
+$('#match').onclick = matchTrials;
+$('#sampleBtn').onclick = loadSamples;
+$('#fileBtn').onclick = () => $('#fileIn').click();
+$('#fileIn').onchange = async e => { const fs = Array.from(e.target.files); await loadFiles(fs); e.target.value = ''; };
+$('#fileHelp').addEventListener('toggle', () => { $('#apiLink').href = apiUrlForForm(); });
+$('#apiLink').addEventListener('click', () => { $('#apiLink').href = apiUrlForForm(); });
+
+$('#close').onclick = () => $('#dlg').close();
+$('#dlg').addEventListener('click', e => { if (e.target === $('#dlg')) $('#dlg').close(); });
+['#condOther','#city'].forEach(s => $(s).addEventListener('keydown', e => { if (e.key === 'Enter') search(); }));
+document.querySelectorAll('.try button[data-c]').forEach(b => b.onclick = () => {
+  $('#cond').value = b.dataset.c; $('#condOther').hidden = true; $('#city').value = b.dataset.l; search();
+});
+</script>
+</body>
+</html>
