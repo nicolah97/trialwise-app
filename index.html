@@ -1242,11 +1242,38 @@ async function submitAlert(e){
         age: ageRaw === '' ? null : +ageRaw, sex: $('#alSex').value })
     });
     const d = await r.json().catch(() => ({}));
-    if (!r.ok || !d.ok) throw new Error(d.error || ('HTTP ' + r.status));
+    if (!r.ok || !d.ok){
+      const e = new Error(d.error || ('HTTP ' + r.status));
+      e.final = r.status >= 400 && r.status < 500 && !!d.error;   // a clear "no" from the service: retrying won't help
+      throw e;
+    }
     setAlMsg('Almost done. Check your email and click the confirmation link. Until you do, we will not send anything.');
   } catch(err){
-    setAlMsg('Sign-up did not go through (' + err.message + '). Please try again in a moment.', true);
+    setAlMsg(err.final ? err.message + '.' : 'Sign-up did not go through (' + err.message + '). Please try again in a moment.', true);
   } finally { btn.disabled = false; }
+}
+
+/* ---------- open one trial from an email link:  …/#trial=NCT01234567 ----------
+   Only the public trial ID is in the link, and it sits after the "#", which browsers do not send to the web server. */
+async function openTrialFromLink(){
+  const m = /^#trial=(NCT\d{8})$/.exec(location.hash);
+  if (!m) return;
+  const id = m[1];
+  setMsg('Loading ' + id + '…');
+  try{
+    const r = await fetch('https://clinicaltrials.gov/api/v2/studies/' + id);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const s = await r.json();
+    if (!validStudy(s)) throw new Error('unexpected response');
+    resetMatch();
+    studies = [s]; total = 1; query = { cond:'', city:'' };
+    renderChips(); render();
+    setMsg('This is the trial from your email. Search above to look for more.');
+    openDetail(s);
+  } catch(e){
+    const msg = $('#msg'); msg.className = 'err';
+    msg.innerHTML = 'Could not load that trial (' + esc(e.message) + '). You can <a href="https://clinicaltrials.gov/study/' + id + '" target="_blank" rel="noopener">view it on ClinicalTrials.gov</a>.';
+  }
 }
 
 /* ---------- wiring ---------- */
@@ -1271,6 +1298,8 @@ $('#dlg').addEventListener('click', e => { if (e.target === $('#dlg')) $('#dlg')
 document.querySelectorAll('.try button[data-c]').forEach(b => b.onclick = () => {
   $('#cond').value = b.dataset.c; $('#condOther').hidden = true; $('#city').value = b.dataset.l; search();
 });
+openTrialFromLink();
+window.addEventListener('hashchange', openTrialFromLink);
 </script>
 </body>
 </html>

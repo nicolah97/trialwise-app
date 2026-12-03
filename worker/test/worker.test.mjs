@@ -168,6 +168,9 @@ test('digest: filters by age and sex, sends nothing when nothing is new, adds "S
   assert.equal(sent[0].subject, 'Your Trialwise update');
   assert.ok(sent[0].text.includes('NCT0000001') && sent[0].text.includes('NCT0000004'));
   assert.ok(!sent[0].text.includes('NCT0000002') && !sent[0].text.includes('NCT0000003'));
+  assert.ok(sent[0].text.includes('https://site.test/#trial=NCT0000001'), 'each trial links to its Trialwise page');
+  assert.ok(sent[0].html.includes('href="https://site.test/#trial=NCT0000004"'));
+  assert.ok(sent[0].text.includes('https://clinicaltrials.gov/study/NCT0000001'), 'official listing link is still there');
   assert.ok(sent[0].unsub.includes('https://w.test/unsubscribe?t='));
   assert.equal(sent[0].post, 'List-Unsubscribe=One-Click');
   assert.ok(!sent[0].text.includes('SENT EARLIER'));
