@@ -7,7 +7,7 @@ const FOOT = 'Trialwise is a class prototype. This is general information, not m
 
 const searchLine = sub => [sub.condition, sub.city, STATUS_LABEL[sub.status] || 'recruiting'].filter(Boolean).join(' · ');
 
-const shell = inner => `<!doctype html><html><body style="margin:0;background:#F3F6F7;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#13232E">
+const shell = inner => `<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0;background:#F3F6F7;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#13232E">
 <div style="max-width:600px;margin:0 auto;padding:24px 20px">
 <div style="font-weight:700;font-size:18px;margin-bottom:16px">Trial<span style="color:#0E7C86">wise</span></div>
 <div style="background:#fff;border:1px solid #D5DEE3;border-radius:12px;padding:22px">${inner}</div>
@@ -40,14 +40,14 @@ ${FOOT}
 // Only the public trial ID goes in the link, after the "#", which browsers don't send to the web server.
 const trialwiseLink = (siteUrl, t) => String(siteUrl).replace(/#.*$/, '') + '#trial=' + t.id;
 
-const trialText = (t, siteUrl) => `${TRIAL_STATUS[t.status] || ''}\n${t.title}\n${t.summary}\n${t.sites ? t.sites + '\n' : ''}Plain-language summary and questions: ${trialwiseLink(siteUrl, t)}\nOfficial listing: ${t.url}\n`;
+const trialText = (t, siteUrl) => `${TRIAL_STATUS[t.status] || ''}\n${t.title}\n${t.summary}\n${t.sites ? t.sites + '\n' : ''}View on Trialwise: ${trialwiseLink(siteUrl, t)}\nView on ClinicalTrials.gov: ${t.url}\n`;
 const trialHtml = (t, siteUrl) => `<div style="margin:0 0 14px;padding:14px 16px;border:1px solid #D5DEE3;border-radius:10px">
 <div style="font-size:13px;font-weight:600;color:#0E7C86">${esc(TRIAL_STATUS[t.status] || '')}</div>
 <div style="font-size:16px;font-weight:600;margin:4px 0 6px">${esc(t.title)}</div>
 <div style="font-size:14px;color:#33444F">${esc(t.summary)}</div>
 ${t.sites ? `<div style="font-size:13px;color:#556873;margin-top:6px">${esc(t.sites)}</div>` : ''}
 <div style="margin-top:10px"><a href="${esc(trialwiseLink(siteUrl, t))}" style="background:#0E7C86;color:#fff;text-decoration:none;padding:8px 14px;border-radius:8px;font-weight:600;font-size:14px;display:inline-block">View on Trialwise</a></div>
-<div style="margin-top:8px;font-size:13px;color:#556873">Plain-language summary and questions to ask. <a href="${esc(t.url)}" style="color:#556873">Official listing</a></div>
+<div style="margin-top:10px;font-size:14px"><a href="${esc(t.url)}" style="color:#0E7C86">View on ClinicalTrials.gov</a></div>
 </div>`;
 
 export function digestEmail({ sub, fresh, earlier, more, siteUrl, unsubUrl }) {
