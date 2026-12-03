@@ -1,0 +1,22 @@
+name = "trialwise-alerts"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+# Non-secret settings. Secrets (API key, admin token, sender address, test list)
+# are NOT here: see README.md, they go in .dev.vars locally and `wrangler secret put` when deployed.
+[vars]
+SITE_URL = "https://nicolah97.github.io/trialwise-app/"
+ALLOWED_ORIGINS = "https://nicolah97.github.io"
+MAILGUN_API_BASE = "https://api.mailgun.net"
+# Fill in after the first deploy, e.g. https://trialwise-alerts.<account>.workers.dev
+WORKER_URL = "REPLACE_AFTER_FIRST_DEPLOY"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "trialwise-alerts"
+database_id = "REPLACE_AFTER_CREATING_DATABASE"
+
+# Runs every day at 14:00 UTC. Every run deletes stale unconfirmed signups;
+# the digest itself is only sent on Mondays (see scheduledJob in src/index.js).
+[triggers]
+crons = ["0 14 * * *"]

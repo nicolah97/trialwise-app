@@ -1,0 +1,21 @@
+# Copy this file to ".dev.vars" (same folder) and fill it in. ".dev.vars" is ignored by git.
+# These are the values the Worker uses when you run it on your own computer.
+
+MAILGUN_API_KEY=paste-your-mailgun-key-here
+MAILGUN_DOMAIN=your-sandbox-name.mailgun.org
+MAIL_FROM=Trialwise <postmaster@your-sandbox-name.mailgun.org>
+MAILGUN_API_BASE=https://api.mailgun.net
+
+# Any long random string. Needed to use the "send the digest now" demo trigger.
+ADMIN_TOKEN=make-up-a-long-random-string
+
+# Comma-separated addresses allowed to sign up (the Mailgun sandbox only delivers to
+# addresses you authorized). Leave empty to allow anyone.
+SIGNUP_ALLOWLIST=you@example.com,teammate@example.com
+
+# Local-only settings
+WORKER_URL=http://localhost:8787
+SITE_URL=http://localhost:8766/
+ALLOWED_ORIGINS=https://nicolah97.github.io
+ALLOW_LOCALHOST=true
+# MAIL_MODE=log   (uncomment to print emails in the terminal instead of sending them)
