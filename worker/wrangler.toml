@@ -2,6 +2,10 @@ name = "trialwise-alerts"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
 
+# Public address on workers.dev (needed), but no extra per-version "preview" addresses.
+workers_dev = true
+preview_urls = false
+
 # Non-secret settings. Secrets (API key, admin token, sender address, test list)
 # are NOT here: see README.md, they go in .dev.vars locally and `wrangler secret put` when deployed.
 [vars]
@@ -17,7 +21,7 @@ WORKER_URL = "https://trialwise-alerts.nicolah97.workers.dev"
 [[d1_databases]]
 binding = "DB"
 database_name = "trialwise-alerts"
-database_id = "REPLACE_AFTER_CREATING_DATABASE"
+database_id = "181b19a0-fc57-4eb7-a4b0-a927d1464ead"
 
 # Runs every day at 14:00 UTC. Every run deletes stale unconfirmed signups;
 # the digest itself is only sent on Mondays (see scheduledJob in src/index.js).
