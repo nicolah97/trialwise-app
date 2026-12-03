@@ -1191,10 +1191,10 @@ async function loadFiles(files){
 }
 
 /* ---------- email alerts (sign-up form) ---------- */
-/* Address of the alerts Worker, e.g. 'https://trialwise-alerts.<name>.workers.dev'.
-   Leave empty until that Worker exists: the form then says sign-up is not switched on and sends nothing.
-   When set, the form POSTs JSON to ALERTS_URL + '/subscribe' and expects { ok: true } back. */
-const ALERTS_URL = '';
+/* Address of the alerts Worker (see the worker/ folder). Deploy that Worker BEFORE publishing this page,
+   because the sign-up form posts JSON to ALERTS_URL + '/subscribe' and expects { ok: true } back.
+   Set to '' to switch sign-up off: the form then says it is not switched on and sends nothing. */
+const ALERTS_URL = 'https://trialwise-alerts.nicolah97.workers.dev';
 
 function setAlMsg(t, err){ const m = $('#alMsg'); m.textContent = t; m.className = err ? 'err' : ''; }
 function alCondValue(){ return $('#alCond').value === OTHER ? $('#alCondOther').value.trim() : $('#alCond').value; }

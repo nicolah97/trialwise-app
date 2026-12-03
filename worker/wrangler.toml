@@ -8,8 +8,11 @@ compatibility_date = "2026-11-01"
 SITE_URL = "https://nicolah97.github.io/trialwise-app/"
 ALLOWED_ORIGINS = "https://nicolah97.github.io"
 MAILGUN_API_BASE = "https://api.mailgun.net"
-# Fill in after the first deploy, e.g. https://trialwise-alerts.<account>.workers.dev
-WORKER_URL = "REPLACE_AFTER_FIRST_DEPLOY"
+# Where this Worker lives. Workers on one Cloudflare account share the account's workers.dev name
+# (the existing proxy is trialwise-proxy.nicolah97.workers.dev), so this should be right as is.
+# After the first deploy, check the address wrangler prints; if it differs, fix it here and in
+# ALERTS_URL in ../index.html.
+WORKER_URL = "https://trialwise-alerts.nicolah97.workers.dev"
 
 [[d1_databases]]
 binding = "DB"

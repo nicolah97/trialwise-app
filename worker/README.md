@@ -47,13 +47,36 @@ curl -X POST "http://localhost:8787/admin/run-digest?lookback=60&resend=1&email=
 ```
 `lookback=N` pretends the last email was N days ago, `resend=1` ignores the "already sent" list, `dryRun=1` sends nothing.
 
-## Deploy (needs access to the Cloudflare account)
-1. `npx wrangler login`
-2. `npx wrangler d1 create trialwise-alerts`, then paste the `database_id` it prints into `wrangler.toml`.
-3. `npm run db:remote`
-4. Add each secret: `npx wrangler secret put MAILGUN_API_KEY` (repeat for the others above).
-5. `npm run deploy`, then put the Worker's address into `WORKER_URL` in `wrangler.toml` and deploy again.
-6. Set `ALERTS_URL` in `index.html` to the Worker's address and publish the site.
+## Deploy checklist (needs access to the Cloudflare account that hosts `trialwise-proxy`)
+**Order matters: deploy the Worker first, then merge/publish the site.** `index.html` already points at the Worker's expected address, so publishing the page before the Worker exists would make the sign-up form fail.
+
+Needs Node.js. All commands run in the `worker/` folder.
+1. `npm install`
+2. `npx wrangler login`
+3. `npx wrangler d1 create trialwise-alerts`. It prints a `database_id`; paste it into `wrangler.toml` in place of `REPLACE_AFTER_CREATING_DATABASE`.
+4. `npm run db:remote` (creates the tables)
+5. Add each secret. Each command asks you to paste the value:
+   ```
+   npx wrangler secret put MAILGUN_API_KEY
+   npx wrangler secret put MAILGUN_DOMAIN
+   npx wrangler secret put MAIL_FROM
+   npx wrangler secret put ADMIN_TOKEN
+   npx wrangler secret put SIGNUP_ALLOWLIST
+   ```
+   (`MAIL_FROM` looks like `Trialwise <postmaster@YOUR-SANDBOX.mailgun.org>`; `ADMIN_TOKEN` is any long random string; `SIGNUP_ALLOWLIST` is the comma-separated approved addresses.)
+6. `npm run deploy`. Check the address it prints. It should be `https://trialwise-alerts.nicolah97.workers.dev`. If it differs, fix `WORKER_URL` in `wrangler.toml` and `ALERTS_URL` in `../index.html`, then deploy again.
+7. Check it is alive: open the Worker's address in a browser. It should say "Trialwise alerts service".
+8. Merge the pull request so GitHub Pages publishes the updated `index.html`.
+
+**Where the secrets come from:** the Mailgun values come from whoever holds the Mailgun account. Never put them in the repo, a chat or an email.
+
+**Checking it after deploy:** sign up on the live site with an approved address, click the confirmation link, then trigger a digest:
+```
+curl -X POST "https://trialwise-alerts.nicolah97.workers.dev/admin/run-digest?lookback=30&resend=1" -H "Authorization: Bearer YOUR_ADMIN_TOKEN"
+```
+(`dryRun=1` shows what would be sent without sending anything.)
+
+**Going public later** needs a domain with a verified Mailgun sender (then empty `SIGNUP_ALLOWLIST`) and a privacy/legal review of the health-related data. Until then the form tells outsiders it is in test mode.
 
 ## Known limits
 - One saved search per email address. To change it, unsubscribe and sign up again.
