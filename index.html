@@ -488,8 +488,11 @@ async function askClaude(prompt){
   if (data && data.error) throw new Error(data.error.message || 'AI service error');
   const text = (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
   const cleaned = text.replace(/```json|```/g, '').trim();
-  const a = cleaned.indexOf('{'), z = cleaned.lastIndexOf('}');
-  const json = (a >= 0 && z > a) ? cleaned.slice(a, z + 1) : cleaned;
+  const o = cleaned.indexOf('{'), ar = cleaned.indexOf('[');
+  let start, end;
+  if (ar >= 0 && (o < 0 || ar < o)) { start = ar; end = cleaned.lastIndexOf(']'); }
+  else { start = o; end = cleaned.lastIndexOf('}'); }
+  const json = (start >= 0 && end > start) ? cleaned.slice(start, end + 1) : cleaned;
   try { return JSON.parse(json); }
   catch(e){ console.error('Could not read AI reply as JSON:', text); throw e; }
 }
@@ -753,7 +756,7 @@ async function matchTrials(){
     const settled = await Promise.allSettled(groups.map(g => askClaude(matchPrompt(p, g))));
     let failed = 0;
     settled.forEach(r => {
-      if (r.status !== 'fulfilled') { failed++; return; }
+      if (r.status !== 'fulfilled') { failed++; console.error('Match batch failed:', r.reason); return; }
       (Array.isArray(r.value) ? r.value : []).forEach(x => {
         if (x && x.id && ['likely','possible','unlikely'].includes(x.fit)) info[x.id] = { fit:x.fit, reason:x.reason || '', check:x.check || '' };
       });
@@ -765,7 +768,8 @@ async function matchTrials(){
     setMatchMsg('Done. ' + hardCount + ' ruled out by age or sex, ' + rated + ' compared by AI' +
       (unrated > 0 ? ', ' + unrated + ' not rated' + (failed ? ' (some comparisons failed, try again)' : '') : '') + '.');
   } catch(e){
-    setMatchMsg('Matching did not work this time. Try again in a moment.', true);
+    console.error('Match failed:', e);
+    setMatchMsg('Matching did not work this time (' + ((e && e.message) || e) + '). Try again in a moment.', true);
   } finally { btn.disabled = false; }
 }
 
