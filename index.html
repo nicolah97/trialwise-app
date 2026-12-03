@@ -191,11 +191,9 @@ footer{padding:30px 0 50px;color:var(--muted);font-size:.85rem}
       <button data-c="Asthma" data-l="Boston">asthma, Boston</button>
       <button data-c="Type 2 diabetes" data-l="Houston">type 2 diabetes, Houston</button>
       <button data-c="ALS" data-l="Chicago">ALS, Chicago</button>
-      <button id="sampleBtn">or explore sample trials</button>
       <button id="fileBtn">or load a saved search file</button>
       <input type="file" id="fileIn" accept=".json,application/json" multiple hidden>
     </div>
-    <p class="try" id="sampleHint"></p>
     <details class="filehelp" id="fileHelp">
       <summary>How to get real trials into this page</summary>
       <ol>
@@ -279,7 +277,6 @@ const AI_PROXY_URL = 'https://trialwise-proxy.nicolah97.workers.dev';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const idOf = s => s.protocolSection.identificationModule.nctId;
-const isSample = id => String(id).startsWith('SAMPLE');
 
 const CONDITIONS = {
   'Cancer': ['Breast cancer','Lung cancer','Prostate cancer','Colorectal cancer','Pancreatic cancer','Ovarian cancer','Melanoma','Leukemia','Lymphoma','Multiple myeloma','Bladder cancer','Kidney cancer','Liver cancer','Brain tumor (glioma)','Thyroid cancer','Cervical cancer','Head and neck cancer','Stomach cancer'],
@@ -379,8 +376,7 @@ async function search(){
     } else { setMsg(''); renderChips(); render(); openAlerts(); }
   } catch(e){
     const m = $('#msg'); m.className = 'err';
-    m.innerHTML = 'Could not reach ClinicalTrials.gov (' + esc(e.message) + '). This often happens inside preview windows that block outside sites. You can <button id="sampleInline">explore the sample trials</button> or <button id="fileInline">load a saved search file</button> instead.';
-    $('#sampleInline').onclick = loadSamples;
+    m.innerHTML = 'Could not reach ClinicalTrials.gov (' + esc(e.message) + '). This often happens inside preview windows that block outside sites. You can <button id="fileInline">load a saved search file</button> instead.';
     $('#fileInline').onclick = () => $('#fileIn').click();
   } finally { $('#go').disabled = false; }
 }
@@ -443,6 +439,15 @@ function openDetail(s){
   buildDetail(s, body);
   const d = $('#dlg'); d.showModal(); d.scrollTop = 0;
 }
+// Link to the FDA's own site search for the condition. Uses the condition the person searched for;
+// if there is none (e.g. a loaded file), falls back to the trial's first listed condition, then to the general FDA page.
+function fdaLink(s){
+  const listed = (s.protocolSection?.conditionsModule?.conditions || [])[0] || '';
+  const cond = (query.cond || listed).trim();
+  const term = cond.replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim();   // drop "(glioma)"-style asides for a cleaner search
+  if (!term) return { href:'https://www.fda.gov/patients/clinical-trials-what-patients-need-know', label:'FDA: About clinical trials' };
+  return { href:'https://www.fda.gov/search?s=' + encodeURIComponent(term), label:'FDA: Information on ' + cond };
+}
 function buildDetail(s, box){
   const ps = s.protocolSection, id = idOf(s);
   const el = ps.eligibilityModule || {};
@@ -459,6 +464,7 @@ function buildDetail(s, box){
   const matchHtml = m && FIT[m.fit]
     ? '<div class="matchbox ' + m.fit + '"><strong>' + FIT[m.fit] + '</strong><p>' + esc(m.reason) + '</p>' + (m.check ? '<p>To confirm: ' + esc(m.check) + '</p>' : '') + '</div>' : '';
 
+  const fda = fdaLink(s);
   box.innerHTML =
     matchHtml +
     '<div id="ai-' + id + '"></div>' +
@@ -469,7 +475,8 @@ function buildDetail(s, box){
       (locs.length > shown.length ? '<li>…and ' + (locs.length - shown.length) + ' more on the official listing</li>' : '') + '</ul>' +
     (contacts.length ? '<h3>Who to contact</h3><ul>' + contacts.map(c => '<li>' + esc([c.name, c.phone, c.email].filter(Boolean).join(', ')) + '</li>').join('') + '</ul>' : '') +
     '<div class="actions"><button class="btn" data-explain>Explain in plain language</button>' +
-      (isSample(id) ? '' : '<a class="btn alt" target="_blank" rel="noopener" href="https://clinicaltrials.gov/study/' + encodeURIComponent(id) + '">Open official listing</a>') + '</div>' +
+      '<a class="btn alt" target="_blank" rel="noopener" href="https://clinicaltrials.gov/study/' + encodeURIComponent(id) + '">Open official listing</a>' +
+      '<a class="btn alt" target="_blank" rel="noopener" href="' + esc(fda.href) + '">' + esc(fda.label) + '</a></div>' +
     '<div id="chat-' + id + '"></div>' +
     '<details class="raw"><summary>Show original eligibility text</summary><pre>' + esc(el.eligibilityCriteria || 'None listed.') + '</pre></details>';
   const btn = box.querySelector('[data-explain]');
@@ -773,376 +780,6 @@ async function matchTrials(){
   } finally { btn.disabled = false; }
 }
 
-/* ---------- sample trials (fictional, for demo only) ---------- */
-// Each entry: t title, ph phases, sites [facility, city, state], inc/exc criteria lists, arms [label, type, description].
-// Optional: soon (not yet recruiting), sex, hv (healthy volunteers), alloc, purpose, itype, sponsor, out [measure, time frame].
-const SAMPLE_DATA = {
-  'Asthma': [
-    { t:'Inhaled Drug A for Adults With Moderate Asthma', ph:['PHASE2'],
-      sites:[['Sample General Hospital','Boston','MA'],['Sample Lung Center','Cambridge','MA']],
-      brief:'This study tests whether a new inhaled drug improves breathing in adults whose asthma is not well controlled on their current inhaler.',
-      detail:'Participants visit the clinic every 4 weeks for 24 weeks. About half receive the study drug and half receive a placebo inhaler. Breathing tests are done at each visit.',
-      inc:['Doctor-diagnosed asthma for at least 12 months','Using a daily controller inhaler for at least 3 months','Symptoms not well controlled'],
-      exc:['Current smoker','Hospitalized for asthma in the last 30 days','Pregnant or breastfeeding'],
-      min:'18 Years', max:'65 Years',
-      arms:[['Inhaled Drug A','EXPERIMENTAL','Drug A inhaled twice daily.'],['Placebo inhaler','PLACEBO_COMPARATOR','Inhaler with no active drug.']],
-      out:['Change in breathing test score','24 weeks'] },
-    { t:'Daily Pill B Compared With Usual Inhaler in Children With Asthma', ph:['PHASE3'],
-      sites:[["Sample Children's Hospital",'Boston','MA']],
-      brief:'This study compares a once-daily pill with the usual inhaler for keeping asthma under control in children.',
-      detail:'Children take either the pill or the usual inhaler for 12 months. Families visit every 3 months and keep a symptom diary.',
-      inc:['Doctor-diagnosed asthma','Parent or guardian able to attend visits'],
-      exc:['Other chronic lung disease','Allergy to study drug ingredients'],
-      min:'6 Years', max:'17 Years',
-      arms:[['Pill B','EXPERIMENTAL','Pill B once daily.'],['Usual inhaler','ACTIVE_COMPARATOR','Standard daily inhaler.']],
-      out:['Number of asthma flare-ups','12 months'] },
-    { t:'Safety Study of Injection C in Adults With Mild Asthma', ph:['PHASE1'],
-      sites:[['Sample Research Institute','Boston','MA']],
-      brief:'This early study looks at how safe an injected medicine is and what dose works best in adults with mild asthma.',
-      detail:'Participants stay at the research unit for 2 nights after the first injection, then return for 6 follow-up visits over 3 months.',
-      inc:['Mild asthma, well controlled','Body mass index between 18 and 32'],
-      exc:['Any other long-term illness','Taking steroid tablets in the last 3 months'],
-      min:'18 Years', max:'45 Years',
-      arms:[['Injection C','EXPERIMENTAL','Single injection at one of three doses.']],
-      out:['Number and severity of side effects','3 months'] },
-    { t:'Sleep Quality and Asthma Symptoms in Women', ph:[],
-      sites:[["Sample Women's Health Center",'Houston','TX']],
-      brief:'This observational study follows how sleep changes with asthma symptoms over the menstrual cycle. No study drug is given.',
-      detail:'Participants wear a sleep tracker for 3 months and answer a short daily survey. There are two in-person visits.',
-      inc:['Adult woman with asthma','Regular menstrual cycles'],
-      exc:['Night shift work','Currently pregnant'],
-      min:'18 Years', max:'50 Years', sex:'FEMALE', alloc:'NA', purpose:'OTHER', itype:'OTHER', sponsor:'Sample University (fictional)',
-      arms:[['Observation only','NO_INTERVENTION','No study treatment.']],
-      out:['Nights with poor sleep','3 months'] },
-    { t:'Injection D for Severe Allergic Asthma', ph:['PHASE3'], soon:true,
-      sites:[['Sample Respiratory Institute','Chicago','IL'],['Sample General Hospital','Houston','TX']],
-      brief:'This study tests an injection given every 4 weeks to see whether it reduces asthma flare-ups in people with severe allergic asthma.',
-      detail:'Participants come to the clinic every 4 weeks for a year to receive an injection of either the study drug or a placebo and to have breathing tests.',
-      inc:['Severe asthma despite high-dose inhaler plus a second controller medicine','At least 2 asthma flare-ups needing steroid tablets in the past year','Positive allergy blood test'],
-      exc:['Current smoker','Treated with another biologic medicine in the last 6 months','Known parasite infection'],
-      min:'12 Years', max:'75 Years',
-      arms:[['Injection D','EXPERIMENTAL','Injection every 4 weeks.'],['Placebo injection','PLACEBO_COMPARATOR','Injection with no active drug.']],
-      out:['Number of asthma flare-ups','52 weeks'] }
-  ],
-  'Type 2 diabetes': [
-    { t:'Weekly Injection E Compared With Daily Insulin in Type 2 Diabetes', ph:['PHASE3'],
-      sites:[['Sample Diabetes Center','Houston','TX'],['Sample Endocrine Clinic','Chicago','IL']],
-      brief:'This study compares a once-weekly injection with daily insulin for lowering blood sugar in adults whose diabetes is not controlled on metformin.',
-      detail:'Participants are assigned by chance to the weekly injection or a daily insulin pen for 18 months. Visits are every 3 months with blood tests at each one.',
-      inc:['Type 2 diabetes for at least 6 months','A1C between 7.5% and 10.5%','Taking metformin at a stable dose'],
-      exc:['Type 1 diabetes','History of pancreatitis','Severe kidney disease','Pregnant or planning pregnancy'],
-      min:'18 Years', max:'75 Years',
-      arms:[['Weekly Injection E','EXPERIMENTAL','Injection once a week.'],['Daily insulin','ACTIVE_COMPARATOR','Long-acting insulin once a day.']],
-      out:['Change in A1C','18 months'] },
-    { t:'Once-Daily Pill F to Lower Blood Sugar', ph:['PHASE2'],
-      sites:[['Sample Metabolic Research Center','Houston','TX'],['Sample Medical Center','Atlanta','GA']],
-      brief:'This study tests whether a new daily pill lowers blood sugar in adults with type 2 diabetes who are overweight.',
-      detail:'Participants take a pill every day for 6 months. Some receive a placebo. Visits are monthly for the first 3 months, then every 6 weeks.',
-      inc:['Type 2 diabetes','A1C between 7.0% and 9.5%','Body mass index of 27 or higher'],
-      exc:['Taking insulin','Heart attack or stroke in the last 6 months','Liver disease'],
-      min:'30 Years', max:'70 Years',
-      arms:[['Pill F','EXPERIMENTAL','Pill F once daily.'],['Placebo pill','PLACEBO_COMPARATOR','Pill with no active drug.']],
-      out:['Change in A1C','24 weeks'] },
-    { t:'Text-Message Coaching and Blood Sugar Control', ph:[],
-      sites:[['Sample Community Health Center','Chicago','IL'],['Sample Primary Care Clinic','Boston','MA']],
-      brief:'This study tests whether short coaching messages about food, activity, and medicine help adults keep their blood sugar in range.',
-      detail:'Participants receive a few text messages each week for 6 months and check in with a health coach by phone once a month. No study medicine is given.',
-      inc:['Type 2 diabetes','Most recent A1C of 8.0% or higher','Own a mobile phone that can receive texts'],
-      exc:['Unable to read texts in English or Spanish','Planning to move away within 6 months'],
-      min:'18 Years', alloc:'RANDOMIZED', purpose:'SUPPORTIVE_CARE', itype:'BEHAVIORAL', sponsor:'Sample University (fictional)',
-      arms:[['Text-message coaching','EXPERIMENTAL','Texts plus monthly coach calls.'],['Usual care','ACTIVE_COMPARATOR','Regular care from their own doctor.']],
-      out:['Change in A1C','6 months'] },
-    { t:'Safety and Dose Study of Oral Drug G in Type 2 Diabetes', ph:['PHASE1'], soon:true,
-      sites:[['Sample Research Unit','Los Angeles','CA']],
-      brief:'This early study looks at the safety of a new pill and how the body handles it in adults with type 2 diabetes.',
-      detail:'Participants stay at the research unit for 3 nights, then return for 5 visits over 2 months. Blood is drawn many times on the first days.',
-      inc:['Type 2 diabetes treated with diet or metformin only','Body mass index between 20 and 35'],
-      exc:['Taking any other diabetes medicine','Kidney or liver disease','Smoker'],
-      min:'21 Years', max:'60 Years',
-      arms:[['Oral Drug G','EXPERIMENTAL','Single pill at one of four dose levels.']],
-      out:['Number and severity of side effects','2 months'] },
-    { t:'Long-Term Follow-Up of an Approved Diabetes Medicine in Older Adults', ph:['PHASE4'],
-      sites:[['Sample Geriatrics Center','Boston','MA'],['Sample Medical Center','Philadelphia','PA']],
-      brief:'This study follows older adults who already take an approved diabetes medicine to learn about its long-term safety.',
-      detail:'Participants keep taking their medicine as prescribed by their own doctor. The study adds a yearly visit and a short check-in call every 3 months for 3 years.',
-      inc:['Age 65 or older','Taking the approved medicine for at least 1 year'],
-      exc:['On dialysis','Memory problems that prevent giving consent'],
-      min:'65 Years', max:'90 Years', alloc:'NA', purpose:'OTHER',
-      arms:[['Approved medicine','OTHER','Continues usual prescription.']],
-      out:['Number of low blood sugar events','3 years'] }
-  ],
-  'ALS': [
-    { t:'Infusion H to Slow Disease Progression in ALS', ph:['PHASE3'],
-      sites:[['Sample Neuroscience Institute','Chicago','IL'],['Sample General Hospital','Boston','MA']],
-      brief:'This study tests whether a monthly infusion slows the loss of muscle function in people with amyotrophic lateral sclerosis (ALS).',
-      detail:'Participants receive an infusion every 4 weeks for 48 weeks. Some receive a placebo. Strength and breathing tests are done at each visit.',
-      inc:['Diagnosis of ALS within the last 24 months','Breathing capacity of 60% or more of expected'],
-      exc:['Uses a breathing machine all day','Another serious nerve disease','Previous gene therapy'],
-      min:'18 Years', max:'80 Years',
-      arms:[['Infusion H','EXPERIMENTAL','Infusion every 4 weeks.'],['Placebo infusion','PLACEBO_COMPARATOR','Infusion with no active drug.']],
-      out:['Change in ALS function rating score','48 weeks'] },
-    { t:'Daily Oral Supplement I in Early ALS', ph:['PHASE2'],
-      sites:[['Sample Neurology Clinic','Chicago','IL'],['Sample Medical Center','New York','NY']],
-      brief:'This study tests whether a daily powder mixed into a drink is safe and slows decline in early ALS.',
-      detail:'Participants take the supplement or placebo every day for 6 months and visit the clinic once a month.',
-      inc:['Diagnosis of ALS','Able to swallow liquids safely','Taking riluzole at a stable dose, or not taking it'],
-      exc:['Feeding tube','Severe kidney disease','Pregnant or breastfeeding'],
-      min:'18 Years', max:'75 Years',
-      arms:[['Supplement I','EXPERIMENTAL','Powder mixed in a drink daily.'],['Placebo powder','PLACEBO_COMPARATOR','Powder with no active ingredient.']],
-      out:['Change in ALS function rating score','24 weeks'] },
-    { t:'Breathing Muscle Training Device in People With ALS', ph:[],
-      sites:[['Sample Rehabilitation Hospital','Chicago','IL'],['Sample Medical Center','Atlanta','GA']],
-      brief:'This study tests whether 15 minutes a day with a hand-held breathing trainer helps keep breathing muscles stronger.',
-      detail:'Participants use the device at home every day for 6 months. Some use a device set to no resistance. Breathing strength is measured at the clinic every 2 months.',
-      inc:['Diagnosis of ALS','Mild breathing muscle weakness','Able to hold a mouthpiece'],
-      exc:['Collapsed lung in the last year','Uses a breathing machine during the day'],
-      min:'18 Years', itype:'DEVICE', sponsor:'Sample Device Co (fictional)',
-      arms:[['Active trainer','EXPERIMENTAL','Device with adjustable resistance.'],['Sham trainer','SHAM_COMPARATOR','Device with no resistance.']],
-      out:['Change in breathing muscle strength','6 months'] },
-    { t:'Blood Markers of ALS Over Time', ph:[],
-      sites:[['Sample Neuroscience Institute','Chicago','IL'],['Sample General Hospital','Boston','MA'],['Sample Medical Center','New York','NY']],
-      brief:'This observational study collects blood samples over time to find markers that track how ALS changes. No study drug is given.',
-      detail:'Participants give a blood sample and complete a short function questionnaire every 3 months for 2 years. People without ALS are also invited to join as comparison volunteers.',
-      inc:['Diagnosis of ALS, or no neurological disease (comparison group)'],
-      exc:['Blood clotting disorder','Taking blood thinners that prevent blood draws'],
-      min:'18 Years', hv:true, alloc:'NA', purpose:'OTHER', itype:'OTHER', sponsor:'Sample University (fictional)',
-      arms:[['People with ALS','NO_INTERVENTION','Blood samples only.'],['Comparison volunteers','NO_INTERVENTION','Blood samples only.']],
-      out:['Change in blood marker levels','2 years'] }
-  ],
-  'Breast cancer': [
-    { t:'Targeted Pill J After Surgery for Early Breast Cancer', ph:['PHASE3'],
-      sites:[['Sample Cancer Center','New York','NY'],['Sample General Hospital','Boston','MA']],
-      brief:'This study tests whether a daily pill taken after surgery lowers the chance that early breast cancer returns.',
-      detail:'Participants take Pill J or a placebo every day for 2 years, along with their usual hormone therapy. Visits and scans are every 3 months.',
-      inc:['Stage I to III hormone-receptor-positive breast cancer','Surgery completed in the last 12 weeks'],
-      exc:['Cancer has spread to other organs','Heart failure','Pregnant or breastfeeding'],
-      min:'18 Years', max:'80 Years',
-      arms:[['Pill J plus hormone therapy','EXPERIMENTAL','Pill J daily.'],['Placebo plus hormone therapy','PLACEBO_COMPARATOR','Placebo daily.']],
-      out:['Time until the cancer returns','5 years'] },
-    { t:'Combination Infusion K for Spread Triple-Negative Breast Cancer', ph:['PHASE2'],
-      sites:[['Sample Oncology Institute','Houston','TX'],['Sample Cancer Hospital','Philadelphia','PA']],
-      brief:'This study tests two infusion medicines given together for triple-negative breast cancer that has spread to other parts of the body.',
-      detail:'Participants receive infusions every 3 weeks until the cancer grows or side effects are too hard to manage. Scans are done every 9 weeks.',
-      inc:['Triple-negative breast cancer that has spread','No more than 2 earlier treatments for spread cancer'],
-      exc:['Brain spread that has not been treated','Autoimmune disease needing treatment','Serious infection'],
-      min:'18 Years', max:'75 Years',
-      arms:[['Combination Infusion K','EXPERIMENTAL','Two infusion medicines every 3 weeks.']],
-      out:['Share of people whose tumors shrink','24 weeks'] },
-    { t:'Exercise Program During Chemotherapy for Breast Cancer', ph:[],
-      sites:[['Sample Wellness Center','Los Angeles','CA'],['Sample Cancer Center','Seattle','WA']],
-      brief:'This study tests whether a supervised exercise program during chemotherapy reduces tiredness and helps people keep up their treatment.',
-      detail:'Participants attend 3 supervised sessions a week for the length of their chemotherapy, about 4 to 6 months. The comparison group gets a printed activity guide.',
-      inc:['Starting chemotherapy for breast cancer','Doctor says it is safe to exercise'],
-      exc:['Cancer in the bones','Unable to walk without help'],
-      min:'18 Years', sex:'FEMALE', itype:'BEHAVIORAL', purpose:'SUPPORTIVE_CARE', sponsor:'Sample University (fictional)',
-      arms:[['Supervised exercise','EXPERIMENTAL','3 sessions per week.'],['Activity guide','ACTIVE_COMPARATOR','Printed guide, no sessions.']],
-      out:['Change in tiredness score','6 months'] },
-    { t:'Shorter Radiation Schedule After Lumpectomy', ph:['PHASE3'], soon:true,
-      sites:[['Sample Radiation Oncology Center','Boston','MA'],['Sample Cancer Hospital','Chicago','IL']],
-      brief:'This study compares one week of radiation with the usual three weeks for older women after breast-conserving surgery.',
-      detail:'Participants are assigned by chance to a 1-week or 3-week radiation schedule. Follow-up visits are every 6 months for 5 years.',
-      inc:['Early-stage breast cancer removed by lumpectomy','Cancer removed with clear edges'],
-      exc:['Cancer in the lymph nodes','Earlier radiation to the chest','Connective tissue disease affecting skin'],
-      min:'50 Years', sex:'FEMALE', itype:'RADIATION', sponsor:'Sample Medical Center (fictional)',
-      arms:[['1-week schedule','EXPERIMENTAL','5 daily treatments.'],['3-week schedule','ACTIVE_COMPARATOR','15 daily treatments.']],
-      out:['Cancer returning in the same breast','5 years'] },
-    { t:'Imaging Agent L to Find Breast Cancer Spread Earlier', ph:['PHASE1'],
-      sites:[['Sample Imaging Research Center','Houston','TX']],
-      brief:'This early study checks the safety of a new scan dye and how well it shows breast cancer that has spread to the lymph nodes.',
-      detail:'Participants receive one injection of the dye before a scan, then a follow-up call after 1 week and a visit after 1 month.',
-      inc:['Newly diagnosed breast cancer','Planned surgery or lymph node biopsy'],
-      exc:['Allergy to scan dyes','Kidney disease','Pregnant or breastfeeding'],
-      min:'18 Years', max:'80 Years', purpose:'DIAGNOSTIC', itype:'DIAGNOSTIC_TEST',
-      arms:[['Imaging Agent L','EXPERIMENTAL','Single injection before the scan.']],
-      out:['Number and severity of side effects','1 month'] }
-  ],
-  'Depression': [
-    { t:'Nasal Spray M for Depression That Has Not Responded to Treatment', ph:['PHASE3'],
-      sites:[['Sample Behavioral Health Institute','Boston','MA'],['Sample Medical Center','New York','NY']],
-      brief:'This study tests a nasal spray used under supervision for adults whose depression has not improved with other medicines.',
-      detail:'Participants visit the clinic twice a week for 4 weeks to use the spray and stay for 2 hours afterward, then visit weekly for 8 more weeks.',
-      inc:['Major depression','Did not improve with at least 2 antidepressants in the current episode','Has someone who can take them home after visits'],
-      exc:['Psychosis or bipolar disorder','Substance use disorder in the last 6 months','Uncontrolled high blood pressure'],
-      min:'18 Years', max:'64 Years',
-      arms:[['Nasal Spray M','EXPERIMENTAL','Spray at the clinic twice weekly.'],['Placebo spray','PLACEBO_COMPARATOR','Spray with no active drug.']],
-      out:['Change in depression rating score','4 weeks'] },
-    { t:'Online Cognitive Therapy Program for Mild to Moderate Depression', ph:[],
-      sites:[['Sample University Counseling Research Lab','Seattle','WA'],['Sample Health System','Chicago','IL']],
-      brief:'This study tests an 8-week online program that teaches skills for managing low mood, with support from a coach by message.',
-      detail:'Participants complete one online lesson a week and message a coach. The comparison group joins a waiting list and receives the program after 8 weeks.',
-      inc:['Mild to moderate depression symptoms','Internet access','Able to read English'],
-      exc:['Currently in counseling for depression','Severe depression needing urgent care','Bipolar disorder'],
-      min:'18 Years', itype:'BEHAVIORAL', purpose:'TREATMENT', sponsor:'Sample University (fictional)',
-      arms:[['Online program','EXPERIMENTAL','8 weekly lessons plus coach messages.'],['Waiting list','NO_INTERVENTION','Program offered after 8 weeks.']],
-      out:['Change in depression rating score','8 weeks'] },
-    { t:'Daily Pill N for Depression in Adults Over 60', ph:['PHASE2'],
-      sites:[['Sample Geriatric Psychiatry Clinic','Philadelphia','PA'],['Sample Medical Center','Atlanta','GA']],
-      brief:'This study tests whether a daily pill relieves depression in older adults with fewer side effects than common medicines.',
-      detail:'Participants take a pill every day for 12 weeks and visit the clinic every 2 weeks. Some take a placebo.',
-      inc:['Depression diagnosed by a doctor','Age 60 or older'],
-      exc:['Dementia','Taking blood thinners','History of seizures'],
-      min:'60 Years', max:'85 Years',
-      arms:[['Pill N','EXPERIMENTAL','Pill N once daily.'],['Placebo pill','PLACEBO_COMPARATOR','Pill with no active drug.']],
-      out:['Change in depression rating score','12 weeks'] },
-    { t:'Light Therapy Lamp for Winter Depression', ph:[],
-      sites:[['Sample Sleep and Mood Center','Seattle','WA']],
-      brief:'This study tests whether 30 minutes of bright light each morning improves mood in people whose depression returns every winter.',
-      detail:'Participants use a light lamp at home each morning for 6 weeks. The comparison group uses a dim lamp. Mood is rated at the clinic every 2 weeks.',
-      inc:['Depression that comes back each fall or winter','Currently having symptoms'],
-      exc:['Eye disease affecting the retina','Taking medicines that make the eyes sensitive to light','Bipolar disorder'],
-      min:'18 Years', max:'65 Years', itype:'DEVICE', sponsor:'Sample Device Co (fictional)',
-      arms:[['Bright light lamp','EXPERIMENTAL','30 minutes each morning.'],['Dim light lamp','SHAM_COMPARATOR','Dim lamp, same schedule.']],
-      out:['Change in depression rating score','6 weeks'] },
-    { t:'Low-Dose Compound O for Teens With Depression', ph:['PHASE2'], soon:true,
-      sites:[["Sample Children's Hospital",'Boston','MA'],['Sample Youth Mental Health Center','Chicago','IL']],
-      brief:'This study tests the safety and early benefit of a low-dose daily pill for teenagers with depression.',
-      detail:'Teens take a pill every day for 10 weeks. A parent or guardian attends visits. Visits are weekly for the first month, then every 2 weeks.',
-      inc:['Depression diagnosed by a doctor','Parent or guardian agrees to take part'],
-      exc:['Psychosis','Weight under 40 kg','Taking another antidepressant'],
-      min:'13 Years', max:'17 Years',
-      arms:[['Compound O','EXPERIMENTAL','Low-dose pill daily.'],['Placebo pill','PLACEBO_COMPARATOR','Pill with no active drug.']],
-      out:['Change in depression rating score','10 weeks'] }
-  ],
-  'Heart failure': [
-    { t:'Daily Pill P to Reduce Hospital Stays in Heart Failure', ph:['PHASE3'],
-      sites:[['Sample Heart Hospital','Houston','TX'],['Sample Medical Center','Atlanta','GA']],
-      brief:'This study tests whether adding a daily pill to usual medicines lowers hospital stays in people whose heart pumps weakly.',
-      detail:'Participants take Pill P or a placebo every day for 2 years and visit every 3 months. Blood tests check kidney function.',
-      inc:['Heart failure with weak pumping (ejection fraction 40% or less)','Stable on standard heart failure medicines'],
-      exc:['Heart attack in the last 3 months','Severe kidney disease','Pregnant or breastfeeding'],
-      min:'40 Years', max:'85 Years',
-      arms:[['Pill P','EXPERIMENTAL','Pill P daily with usual medicines.'],['Placebo pill','PLACEBO_COMPARATOR','Placebo daily with usual medicines.']],
-      out:['Time to first hospital stay or death from heart causes','2 years'] },
-    { t:'Home Scale and App to Catch Heart Failure Flare-Ups Early', ph:[],
-      sites:[['Sample Heart Institute','Chicago','IL'],['Sample Medical Center','Philadelphia','PA']],
-      brief:'This study tests whether a connected scale and phone app that track daily weight can help prevent hospital stays.',
-      detail:'Participants weigh themselves each morning and answer 3 app questions. A nurse calls if the numbers suggest fluid build-up. The study lasts 6 months.',
-      inc:['In the hospital for heart failure in the last 6 months','Owns a smartphone'],
-      exc:['On dialysis','Lives in a nursing home'],
-      min:'18 Years', itype:'DEVICE', purpose:'SUPPORTIVE_CARE', sponsor:'Sample Device Co (fictional)',
-      arms:[['Scale, app, and nurse calls','EXPERIMENTAL','Daily tracking with nurse follow-up.'],['Usual care','ACTIVE_COMPARATOR','Regular care from their own doctor.']],
-      out:['Hospital stays','6 months'] },
-    { t:'Implantable Sensor Q Compared With Usual Care', ph:[],
-      sites:[['Sample Cardiac Center','New York','NY'],['Sample Heart Hospital','Los Angeles','CA']],
-      brief:'This study tests a small sensor placed in a blood vessel that sends heart pressure readings to the care team.',
-      detail:'Participants have a short procedure to place the sensor, then send a reading from home each day. Medicines are adjusted based on the readings. Follow-up is 12 months.',
-      inc:['Heart failure symptoms','At least one hospital stay for heart failure in the last year'],
-      exc:['Cannot take blood thinners','Very small blood vessels on scan','Active infection'],
-      min:'21 Years', max:'85 Years', itype:'DEVICE', sponsor:'Sample Device Co (fictional)',
-      arms:[['Sensor and pressure-guided care','EXPERIMENTAL','Sensor placed; daily readings.'],['Usual care','ACTIVE_COMPARATOR','Sensor placed but readings not used.']],
-      out:['Hospital stays for heart failure','12 months'] },
-    { t:'Injection R for Heart Failure With Normal Pumping Strength', ph:['PHASE2'], soon:true,
-      sites:[['Sample Cardiovascular Research Center','Boston','MA'],['Sample Heart Hospital','Houston','TX']],
-      brief:'This study tests a twice-monthly injection for people whose heart pumps normally but is stiff and does not fill well.',
-      detail:'Participants inject themselves at home every 2 weeks after training, for 6 months. They visit the clinic monthly for walking tests and blood tests.',
-      inc:['Heart failure with normal pumping strength (ejection fraction 50% or more)','Shortness of breath with activity'],
-      exc:['Very low blood pressure','Severe valve disease','Type 1 diabetes'],
-      min:'50 Years', max:'90 Years',
-      arms:[['Injection R','EXPERIMENTAL','Injection every 2 weeks.'],['Placebo injection','PLACEBO_COMPARATOR','Injection with no active drug.']],
-      out:['Change in 6-minute walking distance','6 months'] },
-    { t:'Salt Substitute in Older Adults With Heart Failure', ph:[],
-      sites:[['Sample Community Health Center','Atlanta','GA'],['Sample Heart Hospital','Houston','TX']],
-      brief:'This study tests whether swapping regular salt for a potassium-based salt substitute lowers blood pressure and fluid build-up.',
-      detail:'Participants receive free packets of either the substitute or regular salt for 6 months. Blood pressure and potassium levels are checked every month.',
-      inc:['Heart failure','Cooks or eats most meals at home'],
-      exc:['Kidney disease','Taking potassium supplements or certain water pills','Pregnant'],
-      min:'55 Years', itype:'DIETARY_SUPPLEMENT', purpose:'PREVENTION', sponsor:'Sample University (fictional)',
-      arms:[['Salt substitute','EXPERIMENTAL','Potassium-based salt substitute.'],['Regular salt','ACTIVE_COMPARATOR','Usual table salt.']],
-      out:['Change in blood pressure','6 months'] }
-  ],
-  "Alzheimer's disease": [
-    { t:"Monthly Infusion S in Early Alzheimer's Disease", ph:['PHASE3'],
-      sites:[['Sample Memory Center','Boston','MA'],['Sample Medical Center','New York','NY']],
-      brief:"This study tests whether a monthly infusion slows memory and thinking decline in people with early Alzheimer's disease.",
-      detail:'Participants receive an infusion every 4 weeks for 18 months. Brain scans are done at the start and at intervals. A study partner such as a family member attends visits.',
-      inc:["Mild memory problems or mild dementia due to Alzheimer's",'Brain scan or spinal fluid test showing amyloid','Has a study partner who can attend visits'],
-      exc:['Bleeding in the brain on scan','Taking blood thinners','Cannot have an MRI scan'],
-      min:'55 Years', max:'80 Years',
-      arms:[['Infusion S','EXPERIMENTAL','Infusion every 4 weeks.'],['Placebo infusion','PLACEBO_COMPARATOR','Infusion with no active drug.']],
-      out:['Change in memory and thinking score','18 months'] },
-    { t:'Daily Pill T for Memory Symptoms', ph:['PHASE2'],
-      sites:[['Sample Neurology Clinic','Philadelphia','PA'],['Sample Memory Center','Chicago','IL']],
-      brief:"This study tests whether a daily pill improves memory and daily activities in people with mild to moderate Alzheimer's disease.",
-      detail:'Participants take Pill T or a placebo every day for 6 months and visit every month. A caregiver answers questions about daily activities.',
-      inc:["Mild to moderate Alzheimer's disease",'Taking a stable dose of memory medicine, or none for 3 months','Has a caregiver'],
-      exc:["Parkinson's disease",'Stroke in the last year','Serious heart rhythm problems'],
-      min:'60 Years', max:'85 Years',
-      arms:[['Pill T','EXPERIMENTAL','Pill T once daily.'],['Placebo pill','PLACEBO_COMPARATOR','Pill with no active drug.']],
-      out:['Change in memory and thinking score','24 weeks'] },
-    { t:'Brain Games and Walking Program for Memory Concerns', ph:[],
-      sites:[['Sample Healthy Aging Center','Seattle','WA'],['Sample Senior Wellness Center','Atlanta','GA']],
-      brief:'This study tests whether combining walking groups with computer brain games helps protect memory in older adults with mild memory concerns.',
-      detail:'Participants join 3 walking sessions a week and do 20 minutes of brain games at home on 4 days a week for 12 months.',
-      inc:['Mild memory concerns noticed by self or family','Able to walk for 10 minutes'],
-      exc:["Diagnosis of dementia",'Heart condition that limits exercise'],
-      min:'60 Years', itype:'BEHAVIORAL', purpose:'PREVENTION', sponsor:'Sample University (fictional)',
-      arms:[['Walking and brain games','EXPERIMENTAL','Group walks plus home brain games.'],['Health education','ACTIVE_COMPARATOR','Monthly health talks.']],
-      out:['Change in memory and thinking score','12 months'] },
-    { t:"Blood Test U to Detect Alzheimer's Changes", ph:[],
-      sites:[['Sample Memory Center','Boston','MA'],['Sample Research Hospital','Los Angeles','CA']],
-      brief:"This observational study checks how well a blood test picks up the brain changes of Alzheimer's disease. No study treatment is given.",
-      detail:'Participants give blood samples and take memory tests at the start and again after 2 years. Some also have a brain scan.',
-      inc:["Memory concerns, or no memory problems (comparison group)"],
-      exc:['Stroke in the last 6 months','Cannot have blood drawn'],
-      min:'50 Years', max:'85 Years', hv:true, alloc:'NA', purpose:'DIAGNOSTIC', itype:'DIAGNOSTIC_TEST', sponsor:'Sample University (fictional)',
-      arms:[['Memory concerns','NO_INTERVENTION','Blood tests and memory tests.'],['No memory concerns','NO_INTERVENTION','Blood tests and memory tests.']],
-      out:['Agreement between blood test and brain scan','2 years'] },
-    { t:"Evening Medicine V for Agitation in Alzheimer's Disease", ph:['PHASE3'], soon:true,
-      sites:[['Sample Geriatric Psychiatry Clinic','Houston','TX']],
-      brief:"This study tests whether an evening medicine reduces agitation in people with Alzheimer's disease who live at home.",
-      detail:'Participants take the medicine or a placebo every evening for 12 weeks. Caregivers report agitation symptoms at each visit. Visits are every 2 weeks.',
-      inc:["Alzheimer's disease with agitation",'Lives at home or with a caregiver'],
-      exc:["Parkinson's disease",'Fall with injury in the last 3 months','Taking another medicine for agitation'],
-      min:'55 Years', max:'95 Years',
-      arms:[['Medicine V','EXPERIMENTAL','Taken each evening.'],['Placebo','PLACEBO_COMPARATOR','Taken each evening.']],
-      out:['Change in agitation rating score','12 weeks'] }
-  ]
-};
-function mk(n, cond, d){
-  const elig = 'Inclusion Criteria:\n' + d.inc.map(x => '- ' + x).join('\n') + '\n\nExclusion Criteria:\n' + d.exc.map(x => '- ' + x).join('\n');
-  const out = d.out || ['Change in main symptom score', '24 weeks'];
-  return { protocolSection: {
-    identificationModule:{ nctId:'SAMPLE-' + n, briefTitle:'[SAMPLE] ' + d.t },
-    statusModule:{ overallStatus: d.soon ? 'NOT_YET_RECRUITING' : 'RECRUITING', lastUpdatePostDateStruct:{ date:'Sample data' } },
-    sponsorCollaboratorsModule:{ leadSponsor:{ name: d.sponsor || 'Sample Pharma (fictional)' } },
-    designModule:{ phases: d.ph || [], designInfo:{ allocation: d.alloc || 'RANDOMIZED', primaryPurpose: d.purpose || 'TREATMENT' } },
-    conditionsModule:{ conditions:[cond] },
-    descriptionModule:{ briefSummary:d.brief, detailedDescription:d.detail },
-    armsInterventionsModule:{ armGroups: d.arms.map(a => ({ label:a[0], type:a[1], description:a[2] })), interventions:[{ type: d.itype || 'DRUG', name:d.arms[0][0] }] },
-    outcomesModule:{ primaryOutcomes:[{ measure:out[0], timeFrame:out[1] }] },
-    eligibilityModule:{ eligibilityCriteria:elig, sex: d.sex || 'ALL', minimumAge:d.min, maximumAge:d.max, healthyVolunteers: d.hv ? 'true' : 'false' },
-    contactsLocationsModule:{ locations: d.sites.map(x => ({ facility:x[0], city:x[1], state:x[2] })), centralContacts:[] }
-  }};
-}
-const SAMPLE_STUDIES = [];
-(function buildSamples(){
-  let n = 0;
-  Object.entries(SAMPLE_DATA).forEach(([cond, list]) => list.forEach(d => SAMPLE_STUDIES.push(mk(++n, cond, d))));
-})();
-const SAMPLE_CONDITIONS = Object.keys(SAMPLE_DATA);
-$('#sampleHint').textContent = 'Sample trials (fictional) are available for: ' + SAMPLE_CONDITIONS.join(', ') + '. Pick one above, then choose "explore sample trials".';
-
-function loadSamples(){
-  resetMatch();
-  const cond = getCond();
-  const soonOk = $('#status').value.includes('NOT_YET');
-  const pool = SAMPLE_STUDIES.filter(s => soonOk || s.protocolSection.statusModule.overallStatus === 'RECRUITING');
-  const picked = cond ? pool.filter(s => s.protocolSection.conditionsModule.conditions.includes(cond)) : [];
-  let note;
-  if (picked.length){
-    studies = picked;
-    note = 'Showing ' + picked.length + ' fictional sample trials for ' + cond + '. Real searches use ClinicalTrials.gov.';
-  } else {
-    studies = pool;
-    note = (cond ? 'There are no sample trials for "' + cond + '". ' : '') + 'Showing all ' + pool.length + ' fictional sample trials, covering ' + SAMPLE_CONDITIONS.join(', ') + '.';
-  }
-  total = studies.length;
-  query = { cond: cond || '', city: $('#city').value.trim() };
-  renderChips(); render();
-  setMsg(note);
-}
-
-
 /* ---------- load a saved ClinicalTrials.gov search (snapshot) ---------- */
 function apiUrlForForm(){
   const cond = getCond();
@@ -1290,7 +927,6 @@ $('#alCond').addEventListener('change', () => {
 $('#alertsLink').addEventListener('click', e => { e.preventDefault(); openAlerts({ scroll:true }); });
 $('#go').onclick = search;
 $('#match').onclick = matchTrials;
-$('#sampleBtn').onclick = loadSamples;
 $('#fileBtn').onclick = () => $('#fileIn').click();
 $('#fileIn').onchange = async e => { const fs = Array.from(e.target.files); await loadFiles(fs); e.target.value = ''; };
 $('#fileHelp').addEventListener('toggle', () => { $('#apiLink').href = apiUrlForForm(); });
