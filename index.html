@@ -29,8 +29,9 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-ap
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:4px}
 button{font:inherit;cursor:pointer}
 
-header.top{padding:22px 0 0;font-weight:700;letter-spacing:.01em}
+header.top{padding:22px 0 0;font-weight:700;letter-spacing:.01em;display:flex;justify-content:space-between;align-items:baseline;gap:16px}
 header.top span{color:var(--accent)}
+header.top a{font-weight:600;font-size:.92rem;letter-spacing:0;color:var(--accent);text-decoration:none;border-bottom:1px dashed var(--accent)}
 
 .hero{padding:44px 0 24px}
 h1{font:600 clamp(2rem,5.2vw,3.1rem)/1.15 "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;margin:0 0 28px;max-width:16em}
@@ -61,9 +62,24 @@ h1{font:600 clamp(2rem,5.2vw,3.1rem)/1.15 "Iowan Old Style","Palatino Linotype",
 #matchMsg{font-size:.9rem;color:var(--muted)}
 #matchMsg.err{color:var(--warn)}
 
+.alerts{padding:0;margin:0 0 16px}
+.alerts summary{cursor:pointer;list-style:none;display:flex;flex-wrap:wrap;gap:2px 14px;align-items:baseline;padding:12px 18px;font:600 .98rem system-ui,sans-serif}
+.alerts summary::-webkit-details-marker{display:none}
+.alerts summary::before{content:'\25B8';color:var(--accent)}
+.alerts[open] summary::before{content:'\25BE'}
+.al-hint{font-weight:400;font-size:.88rem;color:var(--muted)}
+.alerts form{padding:2px 18px 16px}
+.alerts .pf-row input[type=email]{width:100%}
+.alerts .pf-row input[type=text]{margin-top:6px}
+.al-privacy{font-size:.88rem;color:var(--muted);max-width:62ch;margin:0 0 12px}
+#alMsg{font-size:.9rem;color:var(--muted)}
+#alMsg.err{color:var(--warn)}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+
 .notice{background:var(--warn-soft);color:var(--warn);border-radius:10px;padding:12px 16px;font-size:.92rem;margin:0 0 28px}
 
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin:0 0 16px}
+.bar[hidden]{display:none}
 .count{color:var(--muted);font-size:.95rem}
 .chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:.9rem}
 .chips label{color:var(--muted)}
@@ -154,7 +170,7 @@ footer{padding:30px 0 50px;color:var(--muted);font-size:.85rem}
 </head>
 <body>
 <div class="wrap">
-  <header class="top">Trial<span>wise</span></header>
+  <header class="top"><div>Trial<span>wise</span></div><a href="#alerts" id="alertsLink">Get email alerts</a></header>
 
   <section class="hero">
     <h1>Find clinical trials worth asking your doctor about.</h1>
@@ -215,6 +231,34 @@ footer{padding:30px 0 50px;color:var(--muted);font-size:.85rem}
       <div class="count" id="count"></div>
       <div class="chips" id="chips"><label>Phase:</label></div>
     </div>
+    <details class="profile alerts" id="alerts" aria-live="off" hidden>
+      <summary><span id="al-h">Get an email when new trials match</span><span class="al-hint">Weekly. No account needed.</span></summary>
+    <form id="alForm" novalidate>
+      <div class="pf-row">
+        <label class="grow">Email<input id="alEmail" type="email" autocomplete="email" inputmode="email" required></label>
+      </div>
+      <div class="pf-row">
+        <label class="grow">Condition
+          <select id="alCond"></select>
+          <input id="alCondOther" type="text" placeholder="type a condition" autocomplete="off" hidden>
+        </label>
+        <label>City<input id="alCity" type="text" autocomplete="off" size="12"></label>
+        <label>Trial status
+          <select id="alStatus"></select>
+        </label>
+      </div>
+      <div class="pf-row">
+        <label>Age (optional)<input id="alAge" type="number" min="0" max="120" inputmode="numeric"></label>
+        <label>Sex (optional)
+          <select id="alSex"><option value="">Prefer not to say</option><option value="FEMALE">Female</option><option value="MALE">Male</option></select>
+        </label>
+      </div>
+      <div class="hp" aria-hidden="true"><label>Leave this empty<input id="alWebsite" type="text" tabindex="-1" autocomplete="off"></label></div>
+      <p class="al-privacy"><strong>What we save:</strong> your email and the settings above, only to send you this weekly update. We do not save anything else. What you type in "Match trials to me" is never saved. Every email has a link that stops the emails and deletes everything we saved about you. Emails are general information, not medical advice.</p>
+      <p class="al-privacy" id="alTest"><strong>Test mode:</strong> for now, only a short list of approved addresses will receive emails.</p>
+      <div class="pf-foot"><button class="btn" id="alGo" type="submit">Email me new trials</button><span id="alMsg" aria-live="polite"></span></div>
+    </form>
+    </details>
     <div id="results"></div>
   </section>
 
@@ -331,7 +375,8 @@ async function search(){
     total = data.totalCount ?? studies.length;
     if (!studies.length){
       setMsg('No trials found for "' + cond + '"' + (city ? ' near ' + city : '') + '. Try a broader condition, a larger nearby city, or include trials starting soon.');
-    } else { setMsg(''); renderChips(); render(); }
+      openAlerts({ empty:true });
+    } else { setMsg(''); renderChips(); render(); openAlerts(); }
   } catch(e){
     const m = $('#msg'); m.className = 'err';
     m.innerHTML = 'Could not reach ClinicalTrials.gov (' + esc(e.message) + '). This often happens inside preview windows that block outside sites. You can <button id="sampleInline">explore the sample trials</button> or <button id="fileInline">load a saved search file</button> instead.';
@@ -1138,14 +1183,107 @@ async function loadFiles(files){
   studies = keep;
   total = files.length === 1 && reported ? reported : keep.length;
   query = { cond: '', city: $('#city').value.trim() };
-  renderChips(); render();
+  renderChips(); render(); openAlerts();
   setMsg('Loaded ' + keep.length + ' real trial' + (keep.length === 1 ? '' : 's') + ' from ' + (files.length === 1 ? files[0].name : files.length + ' files') +
     '. This is a snapshot from when the file was saved, not a live search.' +
     (skipped ? ' ' + skipped + ' entr' + (skipped === 1 ? 'y was' : 'ies were') + ' skipped because they were incomplete.' : '') +
     (bad.length ? ' Could not read: ' + bad.join(', ') + '.' : ''));
 }
 
+/* ---------- email alerts (sign-up form) ---------- */
+/* Address of the alerts Worker (see the worker/ folder). Deploy that Worker BEFORE publishing this page,
+   because the sign-up form posts JSON to ALERTS_URL + '/subscribe' and expects { ok: true } back.
+   Set to '' to switch sign-up off: the form then says it is not switched on and sends nothing. */
+const ALERTS_URL = 'https://trialwise-alerts.nicolah97.workers.dev';
+
+function setAlMsg(t, err){ const m = $('#alMsg'); m.textContent = t; m.className = err ? 'err' : ''; }
+function alCondValue(){ return $('#alCond').value === OTHER ? $('#alCondOther').value.trim() : $('#alCond').value; }
+
+// Shows the sign-up card, filled in from the search the person just ran.
+function openAlerts(opts){
+  opts = opts || {};
+  $('#alCond').innerHTML = $('#cond').innerHTML;
+  $('#alCond').value = $('#cond').value;
+  $('#alCondOther').value = $('#condOther').value;
+  $('#alCondOther').hidden = $('#alCond').value !== OTHER;
+  $('#alCity').value = $('#city').value.trim();
+  $('#alStatus').innerHTML = $('#status').innerHTML;
+  $('#alStatus').value = $('#status').value;
+  if ($('#pAge').value && !$('#alAge').value) $('#alAge').value = $('#pAge').value;
+  if ($('#pSex').value && !$('#alSex').value) $('#alSex').value = $('#pSex').value;
+  $('#al-h').textContent = opts.empty ? 'No matches right now. Want us to email you when one appears?' : 'Get an email when new trials match';
+  $('#alerts').hidden = false;
+  setAlMsg('');
+  // Collapsed to a slim bar when there are results, so the trials stay the focus. Open when there are none, or on request.
+  if (opts.empty || opts.scroll) $('#alerts').open = true;
+  else if (!$('#alEmail').value) $('#alerts').open = false;
+  if (opts.scroll){ $('#alerts').scrollIntoView({ behavior:'smooth', block:'start' }); $('#alEmail').focus({ preventScroll:true }); }
+}
+
+async function submitAlert(e){
+  e.preventDefault();
+  const email = $('#alEmail').value.trim();
+  const cond = alCondValue();
+  const ageRaw = $('#alAge').value.trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ setAlMsg('Enter a valid email address.', true); $('#alEmail').focus(); return; }
+  if (!cond){ setAlMsg('Choose a condition.', true); return; }
+  if (ageRaw !== '' && !(+ageRaw >= 0 && +ageRaw <= 120)){ setAlMsg('Age should be a number from 0 to 120, or leave it blank.', true); return; }
+  if ($('#alWebsite').value) return;   // hidden field only bots fill in
+  if (!ALERTS_URL){
+    setAlMsg('Email alerts are not switched on yet, so nothing was saved or sent.', true);
+    return;
+  }
+  const btn = $('#alGo');
+  btn.disabled = true; setAlMsg('Signing you up…');
+  try{
+    const r = await fetch(ALERTS_URL.replace(/\/$/, '') + '/subscribe', {
+      method:'POST', headers:{ 'Content-Type':'application/json' },
+      body: JSON.stringify({ email, condition:cond, city:$('#alCity').value.trim(), status:$('#alStatus').value,
+        age: ageRaw === '' ? null : +ageRaw, sex: $('#alSex').value })
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || !d.ok){
+      const e = new Error(d.error || ('HTTP ' + r.status));
+      e.final = r.status >= 400 && r.status < 500 && !!d.error;   // a clear "no" from the service: retrying won't help
+      throw e;
+    }
+    setAlMsg('Almost done. Check your email and click the confirmation link. Until you do, we will not send anything.');
+  } catch(err){
+    setAlMsg(err.final ? err.message + '.' : 'Sign-up did not go through (' + err.message + '). Please try again in a moment.', true);
+  } finally { btn.disabled = false; }
+}
+
+/* ---------- open one trial from an email link:  …/#trial=NCT01234567 ----------
+   Only the public trial ID is in the link, and it sits after the "#", which browsers do not send to the web server. */
+async function openTrialFromLink(){
+  const m = /^#trial=(NCT\d{8})$/.exec(location.hash);
+  if (!m) return;
+  const id = m[1];
+  setMsg('Loading ' + id + '…');
+  try{
+    const r = await fetch('https://clinicaltrials.gov/api/v2/studies/' + id);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const s = await r.json();
+    if (!validStudy(s)) throw new Error('unexpected response');
+    resetMatch();
+    studies = [s]; total = 1; query = { cond:'', city:'' };
+    renderChips(); render();
+    setMsg('This is the trial from your email. Search above to look for more.');
+    openDetail(s);
+  } catch(e){
+    const msg = $('#msg'); msg.className = 'err';
+    msg.innerHTML = 'Could not load that trial (' + esc(e.message) + '). You can <a href="https://clinicaltrials.gov/study/' + id + '" target="_blank" rel="noopener">view it on ClinicalTrials.gov</a>.';
+  }
+}
+
 /* ---------- wiring ---------- */
+$('#alForm').addEventListener('submit', submitAlert);
+$('#alCond').addEventListener('change', () => {
+  const other = $('#alCond').value === OTHER;
+  $('#alCondOther').hidden = !other;
+  if (other) $('#alCondOther').focus();
+});
+$('#alertsLink').addEventListener('click', e => { e.preventDefault(); openAlerts({ scroll:true }); });
 $('#go').onclick = search;
 $('#match').onclick = matchTrials;
 $('#sampleBtn').onclick = loadSamples;
@@ -1160,6 +1298,8 @@ $('#dlg').addEventListener('click', e => { if (e.target === $('#dlg')) $('#dlg')
 document.querySelectorAll('.try button[data-c]').forEach(b => b.onclick = () => {
   $('#cond').value = b.dataset.c; $('#condOther').hidden = true; $('#city').value = b.dataset.l; search();
 });
+openTrialFromLink();
+window.addEventListener('hashchange', openTrialFromLink);
 </script>
 </body>
 </html>
